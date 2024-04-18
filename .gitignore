@@ -110,9 +110,7 @@ build/
 *.dat
 *.dep
 
-DerivedData/
 /*.xcodeproj
 !/*.xcodeproj/project.pbxproj
 *.swiftpm
-*.ipa
 *.xcuserstate
