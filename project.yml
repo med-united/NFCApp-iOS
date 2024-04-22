@@ -1,0 +1,54 @@
+name: NFCApp-iOS
+options:
+  bundleIdPrefix: de.service-health-erx.NFCApp-iOS
+  createIntermediateGroups: true
+  developmentLanguage: en-GB
+  useBaseInternationalization: false
+  deploymentTarget:
+    macOS: 11.0
+    iOS: 17.0
+
+targets:
+  NFCApp-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: ./NFCApp-iOS/ContentView.swift
+      - path: ./NFCApp-iOS/Item.swift
+      - path: ./NFCApp-iOS/NFCApp_iOSApp.swift
+    resources:
+      - Assets.xcassets
+      - Preview Assets.xcassets
+
+  NFCApp-iOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ./NFCApp-iOSTests/NFCApp_iOSTests.swift
+
+  NFCApp-iOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ./NFCApp-iOSUITests/NFCApp_iOSUITests.swift
+      - path: ./NFCApp-iOSUITests/NFCApp_iOSUITestsLaunchTests.swift
+
+schemes:
+  NFCApp-iOS:
+    build:
+      targets:
+        NFCApp-iOS: all
+  NFCApp-iOSTests:
+    build:
+      targets:
+        NFCApp-iOSTests: all
+  NFCApp-iOSUITests:
+    build:
+      targets:
+        NFCApp-iOSUITests: all
+    test:
+      language: de
+      region: DE
+      gatherCoverageData: true
+      coverageTargets:
+        - NFCApp-iOS
