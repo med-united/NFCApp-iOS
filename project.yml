@@ -16,6 +16,7 @@ targets:
       - path: ./NFCApp-iOS/ContentView.swift
       - path: ./NFCApp-iOS/Item.swift
       - path: ./NFCApp-iOS/NFCApp_iOSApp.swift
+      - path: ./Assets.xcassets
     info:
       path: App/Info.plist
       properties:
