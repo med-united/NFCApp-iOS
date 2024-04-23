@@ -16,9 +16,11 @@ targets:
       - path: ./NFCApp-iOS/ContentView.swift
       - path: ./NFCApp-iOS/Item.swift
       - path: ./NFCApp-iOS/NFCApp_iOSApp.swift
-    resources:
-      - Assets.xcassets
-      - Preview Assets.xcassets
+    info:
+      path: App/Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchStoryboardName: LaunchScreen
 
   NFCApp-iOSTests:
     type: bundle.unit-test
