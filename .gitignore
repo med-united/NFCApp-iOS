@@ -116,3 +116,5 @@ build/
 /*.xcodeproj
 *.swiftpm
 *.xcuserstate
+
+*.plist

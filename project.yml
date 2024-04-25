@@ -13,38 +13,71 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: ./NFCApp-iOS/ContentView.swift
-      - path: ./NFCApp-iOS/Item.swift
-      - path: ./NFCApp-iOS/NFCApp_iOSApp.swift
+      - path: ./Modules/NFCApp-iOS/ContentView.swift
+      - path: ./Modules/NFCApp-iOS/Item.swift
+      - path: ./Modules/NFCApp-iOS/NFCApp_iOSApp.swift
       - path: ./Assets.xcassets
-    info:
-      path: App/Info.plist
-      properties:
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UILaunchStoryboardName: LaunchScreen
+      - path: ./Modules/Broker
 
   NFCApp-iOSTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: ./NFCApp-iOSTests/NFCApp_iOSTests.swift
+      - path: ./Tests/NFCApp-iOSTests/NFCApp_iOSTests.swift
+    info:
+      path: ./Tests/NFCApp-iOSTests/Resources/Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchStoryboardName: LaunchScreen
 
   NFCApp-iOSUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: ./NFCApp-iOSUITests/NFCApp_iOSUITests.swift
-      - path: ./NFCApp-iOSUITests/NFCApp_iOSUITestsLaunchTests.swift
+      - path: ./Tests/NFCApp-iOSUITests/NFCApp_iOSUITests.swift
+      - path: ./Tests/NFCApp-iOSUITests/NFCApp_iOSUITestsLaunchTests.swift
+    info:
+      path: ./Tests/NFCApp-iOSUITests/Resources/Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchStoryboardName: LaunchScreen
+      
+  Broker:
+    type: framework
+    platform: iOS
+    sources:
+      - path: ./Modules/Broker/Broker.swift
+      - path: ./Modules/Broker/BrokerOptions.swift
+    dependencies: []
+    info:
+      path: ./Modules/Broker/Resources/Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchStoryboardName: LaunchScreen
+
+  BrokerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ./Tests/BrokerTests/BrokerTests.swift
+    info:
+      path: ./Tests/BrokerTests/Resources/Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchStoryboardName: LaunchScreen
 
 schemes:
   NFCApp-iOS:
     build:
       targets:
         NFCApp-iOS: all
+        Broker: all
+        
   NFCApp-iOSTests:
     build:
       targets:
         NFCApp-iOSTests: all
+        
   NFCApp-iOSUITests:
     build:
       targets:
@@ -55,3 +88,8 @@ schemes:
       gatherCoverageData: true
       coverageTargets:
         - NFCApp-iOS
+        
+  BrokerTests:
+    build:
+      targets:
+        BrokerTests: all
