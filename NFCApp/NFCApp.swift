@@ -7,9 +7,10 @@
 
 import SwiftUI
 import SwiftData
+import DataModels
 
 @main
-struct NFCApp_iOSApp: App {
+struct NFCAppApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Item.self,

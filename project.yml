@@ -1,6 +1,6 @@
-name: NFCApp-iOS
+name: NFCApp
 options:
-  bundleIdPrefix: de.service-health-erx.NFCApp-iOS
+  bundleIdPrefix: de.service-health-erx.NFCApp
   createIntermediateGroups: true
   developmentLanguage: en-GB
   useBaseInternationalization: false
@@ -8,88 +8,70 @@ options:
     macOS: 11.0
     iOS: 17.0
 
+packages:
+  Starscream:
+    url: https://github.com/daltoniam/Starscream.git
+    from: 4.0.6
+
 targets:
-  NFCApp-iOS:
+  NFCApp:
     type: application
     platform: iOS
     sources:
-      - path: ./Modules/NFCApp-iOS/ContentView.swift
-      - path: ./Modules/NFCApp-iOS/Item.swift
-      - path: ./Modules/NFCApp-iOS/NFCApp_iOSApp.swift
-      - path: ./Assets.xcassets
-      - path: ./Modules/Broker
+      - path: NFCApp
+    info:
+      path: NFCApp/Info.plist
+    dependencies:
+      - package: Starscream
+      - target: DataModels
+      - target: Broker
 
-  NFCApp-iOSTests:
+  NFCAppTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: ./Tests/NFCApp-iOSTests/NFCApp_iOSTests.swift
+      - path: NFCAppTests
     info:
-      path: ./Tests/NFCApp-iOSTests/Resources/Info.plist
-      properties:
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UILaunchStoryboardName: LaunchScreen
+      path: NFCAppTests/Info.plist
+    dependencies:
+      - target: NFCApp
+      - package: Starscream
+      - target: DataModels
+      - target: Broker
 
-  NFCApp-iOSUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - path: ./Tests/NFCApp-iOSUITests/NFCApp_iOSUITests.swift
-      - path: ./Tests/NFCApp-iOSUITests/NFCApp_iOSUITestsLaunchTests.swift
-    info:
-      path: ./Tests/NFCApp-iOSUITests/Resources/Info.plist
-      properties:
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UILaunchStoryboardName: LaunchScreen
-      
   Broker:
-    type: framework
-    platform: iOS
-    sources:
-      - path: ./Modules/Broker/Broker.swift
-      - path: ./Modules/Broker/BrokerOptions.swift
-    dependencies: []
-    info:
-      path: ./Modules/Broker/Resources/Info.plist
-      properties:
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UILaunchStoryboardName: LaunchScreen
+    templates:
+      - Framework
+    dependencies:
+      - target: DataModels
+      - package: Starscream
 
-  BrokerTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources:
-      - path: ./Tests/BrokerTests/BrokerTests.swift
-    info:
-      path: ./Tests/BrokerTests/Resources/Info.plist
-      properties:
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UILaunchStoryboardName: LaunchScreen
-
+  DataModels:
+    templates:
+      - Framework
+    
 schemes:
-  NFCApp-iOS:
+  NFCApp:
     build:
       targets:
-        NFCApp-iOS: all
-        Broker: all
-        
-  NFCApp-iOSTests:
-    build:
-      targets:
-        NFCApp-iOSTests: all
-        
-  NFCApp-iOSUITests:
-    build:
-      targets:
-        NFCApp-iOSUITests: all
+        NFCApp: [run, test]
+      parallelizedBuild: true
+      buildImplicitDependencies: true
+    run:
+      config: Debug
     test:
-      language: de
-      region: DE
+      config: Debug
       gatherCoverageData: true
       coverageTargets:
-        - NFCApp-iOS
-        
-  BrokerTests:
-    build:
+        - NFCApp
       targets:
-        BrokerTests: all
+        - NFCAppTests
+
+targetTemplates:
+  Framework:
+    platform: iOS
+    type: framework
+    sources:
+      - path: Modules/${target_name}
+    info:
+      path: Modules/${target_name}/Info.plist

@@ -6,7 +6,7 @@
 //
 
 import XCTest
-@testable import NFCApp_iOS
+@testable import NFCApp
 
 final class NFCApp_iOSTests: XCTestCase {
 

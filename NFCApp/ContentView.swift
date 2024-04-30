@@ -1,16 +1,11 @@
-//
-//  ContentView.swift
-//  NFCApp-iOS
-//
-//  Created by Beatriz Correia on 18/04/2024.
-//
-
 import SwiftUI
-import SwiftData
+import Combine
+import Broker
 
 struct ContentView: View {
     @State private var isShowingPopup = true
     @State private var selectedStringIndex = 0
+    @State private var brokerUrl = ""
     
     var body: some View {
         NavigationView {
@@ -47,7 +42,15 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $isShowingPopup) {
-                PopupView(longStrings: BrokerOptions.options, selectedIndex: $selectedStringIndex)
+                PopupView(longStrings: BrokerOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
+                    self.brokerUrl = url
+                    print("Selected broker URL: \(url)")
+                })
+            }
+            .onReceive(Just(brokerUrl)) { url in
+                if !url.isEmpty {
+                    let webSocketClient = WebSocketClient(brokerUrl: url)
+                }
             }
         }
     }
@@ -56,6 +59,7 @@ struct ContentView: View {
 struct PopupView: View {
     let longStrings: [String]
     @Binding var selectedIndex: Int
+    let onSelect: (String) -> Void
     
     var body: some View {
         VStack {
@@ -66,6 +70,7 @@ struct PopupView: View {
             List(0..<longStrings.count, id: \.self) { index in
                 Button(action: {
                     selectedIndex = index
+                    onSelect(BrokerOptions.options[index])
                 }) {
                     Text(longStrings[index])
                 }
