@@ -1,0 +1,73 @@
+//
+//  WebSocketClient.swift
+//  Broker
+//
+//  Created by Beatriz Correia on 26/04/2024.
+//
+
+import Foundation
+import Starscream
+
+public class WebSocketClient: WebSocketDelegate {
+    
+    var socket: WebSocket!
+    var isConnected = false
+    
+    public init(brokerUrl: String) {
+        var request = URLRequest(url: URL(string: brokerUrl)!)
+        
+        request.timeoutInterval = 10
+        self.socket = WebSocket(request: request)
+        self.socket.delegate = self
+        self.socket.connect()
+        self.socket.write(string: "test")
+        print("testingg")
+    }
+    
+    public func didReceive(event: Starscream.WebSocketEvent, client: Starscream.WebSocketClient) {
+        switch event {
+        case .connected(let headers):
+            isConnected = true
+            print("-- Websocket is connected: \(headers)")
+        case .disconnected(let reason, let code):
+            isConnected = false
+            print("-- Websocket is disconnected: \(reason) with code: \(code)")
+        case .text(let string):
+            print("-- Received text: \(string)")
+        case .binary(let data):
+            print("-- Received data: \(data.count)")
+        case .ping(_):
+            print("-- Ping")
+            break
+        case .pong(_):
+            print("-- Pong")
+            break
+        case .viabilityChanged(_):
+            print("-- Viability changed")
+            break
+        case .reconnectSuggested(_):
+            print("-- Reconnect suggested")
+            break
+        case .cancelled:
+            print("-- Cancelled")
+            isConnected = false
+        case .error(let error):
+            print("-- Error")
+            isConnected = false
+            handleError(error)
+        case .peerClosed:
+            print("-- Peer closed")
+            break
+        }
+    }
+    
+    public func handleError(_ error: Error?) {
+        if let e = error as? WSError {
+            print("websocket encountered an error: \(e.message)")
+        } else if let e = error {
+            print("websocket encountered an error: \(e.localizedDescription)")
+        } else {
+            print("websocket encountered an error")
+        }
+    }
+}

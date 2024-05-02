@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var isShowingPopup = true
     @State private var selectedStringIndex = 0
     @State private var brokerUrl = ""
+    @State private var webSocketClient: WebSocketClient!
     
     var body: some View {
         NavigationView {
@@ -45,11 +46,11 @@ struct ContentView: View {
                 PopupView(longStrings: BrokerOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
                     self.brokerUrl = url
                     print("Selected broker URL: \(url)")
-                })
+                }, isShowingPopup: $isShowingPopup)
             }
             .onReceive(Just(brokerUrl)) { url in
                 if !url.isEmpty {
-                    let webSocketClient = WebSocketClient(brokerUrl: url)
+                    webSocketClient = WebSocketClient(brokerUrl: url)
                 }
             }
         }
@@ -60,6 +61,7 @@ struct PopupView: View {
     let longStrings: [String]
     @Binding var selectedIndex: Int
     let onSelect: (String) -> Void
+    @Binding var isShowingPopup: Bool
     
     var body: some View {
         VStack {
@@ -71,6 +73,7 @@ struct PopupView: View {
                 Button(action: {
                     selectedIndex = index
                     onSelect(BrokerOptions.options[index])
+                    isShowingPopup = false
                 }) {
                     Text(longStrings[index])
                 }
