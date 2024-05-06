@@ -8,15 +8,17 @@ struct ContentView: View {
     @State private var brokerUrl = ""
     @State private var webSocketClient: WebSocketClient!
     
+    @State private var navigateToInsertCanNumberView = false
+    
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack {
                 Spacer().frame(height: 50)
                 
                 Image("erezept_website_einloesen")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 200, height: 200)
+                    .frame(width: 180, height: 180)
                 
                 Spacer().frame(height: 20)
                 
@@ -33,6 +35,13 @@ struct ContentView: View {
                 Text("Wie möchten Sie Ihr E-Rezept einlösen?")
                     .font(.headline)
                     .foregroundColor(.gray)
+                
+                Button(action: {
+                    navigateToInsertCanNumberView = true
+                }) {
+                    Text("Go to Second Screen")
+                }
+                .padding()
                 
                 Spacer()
             }
@@ -52,6 +61,9 @@ struct ContentView: View {
                 if !url.isEmpty {
                     webSocketClient = WebSocketClient(brokerUrl: url)
                 }
+            }
+            .navigationDestination(isPresented: $navigateToInsertCanNumberView) {
+                InsertCanNumberView()
             }
         }
     }
