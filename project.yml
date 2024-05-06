@@ -21,10 +21,15 @@ targets:
       - path: NFCApp
     info:
       path: NFCApp/Info.plist
+      properties:
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UILaunchStoryboardName: Launch Screen
     dependencies:
       - package: Starscream
       - target: DataModels
       - target: Broker
+      - target: Activities
+      - target: Egk
 
   NFCAppTests:
     type: bundle.unit-test
@@ -38,6 +43,8 @@ targets:
       - package: Starscream
       - target: DataModels
       - target: Broker
+      - target: Activities
+      - target: Egk
 
   Broker:
     templates:
@@ -47,6 +54,14 @@ targets:
       - package: Starscream
 
   DataModels:
+    templates:
+      - Framework
+      
+  Activities:
+    templates:
+      - Framework
+      
+  Egk:
     templates:
       - Framework
     
