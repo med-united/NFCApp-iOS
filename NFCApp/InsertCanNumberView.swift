@@ -12,46 +12,52 @@ import Combine
 struct InsertCanNumberView: View {
     @State private var digits = Array(repeating: "", count: 6)
     @State private var activeTextFieldIndex: Int? = nil
+    @State private var isCANComplete = false
     
     var body: some View {
-        VStack {
-            Image("gesundheitskarte")
-                .resizable()
-                .scaledToFit()
-            
-            Text("SCHRITT 2")
-                .font(.headline)
-                .foregroundColor(.accentColor)
-            
-            Text("Zugangsnummer eingeben")
-                .font(.title)
-                .fontWeight(.bold)
-                .padding(.bottom, 5)
-                .padding(.top, 10)
-            
-            Text("Ihre Zugangsnummer finden Sie in der rechten oberern Ecke Ihrer Gesundheitskarte")
-                .font(.subheadline)
-                .foregroundColor(.gray)
-                .padding(.bottom, 5)
-                .multilineTextAlignment(.center)
-            
-            HStack(spacing: 55) {
-                ForEach(digits.indices, id: \.self) { index in
-                    DigitTextField(text: $digits[index], isActive: index == activeTextFieldIndex)
-                        .frame(width: 1, height: 100)
-                        .onChange(of: digits[index]) {
-                            if digits.joined().count == 6 {
-                                print("CAN number:", digits.joined())
+        NavigationView {
+            VStack {
+                Image("gesundheitskarte")
+                    .resizable()
+                    .scaledToFit()
+                
+                Text("SCHRITT 2")
+                    .font(.headline)
+                    .foregroundColor(.accentColor)
+                
+                Text("Zugangsnummer eingeben")
+                    .font(.title)
+                    .fontWeight(.bold)
+                    .padding(.bottom, 5)
+                    .padding(.top, 10)
+                
+                Text("Ihre Zugangsnummer finden Sie in der rechten oberern Ecke Ihrer Gesundheitskarte")
+                    .font(.subheadline)
+                    .foregroundColor(.gray)
+                    .padding(.bottom, 5)
+                    .multilineTextAlignment(.center)
+                
+                HStack(spacing: 55) {
+                    ForEach(digits.indices, id: \.self) { index in
+                        DigitTextField(text: $digits[index], isActive: index == activeTextFieldIndex)
+                            .frame(width: 1, height: 100)
+                            .onChange(of: digits[index]) {
+                                if digits.joined().count == 6 {
+                                    print("CAN number:", digits.joined())
+                                    isCANComplete = true
+                                }
+                                else if digits[index].count == 1 {
+                                    moveToNextTextField(currentIndex: index)
+                                }
                             }
-                            else if digits[index].count == 1 {
-                                moveToNextTextField(currentIndex: index)
-                            }
-                        }
+                    }
+                }
+                .frame(alignment: .center)
+                .navigationDestination(isPresented: $isCANComplete) {
+                    CardScanView()
                 }
             }
-            .frame(alignment: .center)
         }
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 LogoNavigationBarItem()
