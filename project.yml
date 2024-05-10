@@ -30,6 +30,11 @@ targets:
     dependencies:
       - package: Starscream
       - package: OpenHealthCardKit
+        product: CardReaderProviderApi
+        product: GemCommonsKit
+        product: HealthCardAccess
+        product: HealthCardControl
+        product: NFCCardReaderProvider
       - target: DataModels
       - target: Broker
       - target: Activities
@@ -46,6 +51,11 @@ targets:
       - target: NFCApp
       - package: Starscream
       - package: OpenHealthCardKit
+        product: CardReaderProviderApi
+        product: GemCommonsKit
+        product: HealthCardAccess
+        product: HealthCardControl
+        product: NFCCardReaderProvider
       - target: DataModels
       - target: Broker
       - target: Activities
