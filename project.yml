@@ -1,6 +1,6 @@
 name: NFCApp
 options:
-  bundleIdPrefix: de.service-health-erx.NFCApp
+  bundleIdPrefix: de.servicehealtherx.NFC-App
   createIntermediateGroups: true
   developmentLanguage: en-GB
   useBaseInternationalization: false
@@ -30,6 +30,7 @@ targets:
     dependencies:
       - package: Starscream
       - package: OpenHealthCardKit
+        product: CardReaderAccess
         product: CardReaderProviderApi
         product: GemCommonsKit
         product: HealthCardAccess
@@ -51,6 +52,7 @@ targets:
       - target: NFCApp
       - package: Starscream
       - package: OpenHealthCardKit
+        product: CardReaderAccess
         product: CardReaderProviderApi
         product: GemCommonsKit
         product: HealthCardAccess
@@ -81,6 +83,7 @@ targets:
       - Framework
     dependencies:
       - package: OpenHealthCardKit
+        product: CardReaderAccess
         product: CardReaderProviderApi
         product: GemCommonsKit
         product: HealthCardAccess
