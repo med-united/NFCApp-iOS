@@ -7,6 +7,8 @@
 
 import Foundation
 import SwiftUI
+import CoreNFC
+import Egk
 
 struct CardScanView: View {
     @State private var isShowingPopup = false
@@ -37,6 +39,9 @@ struct CardScanView: View {
             
             Button(action: {
                 isShowingPopup.toggle()
+                Task {
+                    await CardReaderManager()
+                }
             }) {
                 Label("Karte verbinden", systemImage: "person.text.rectangle")
                     .padding()
