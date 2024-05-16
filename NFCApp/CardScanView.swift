@@ -11,7 +11,6 @@ import CoreNFC
 import Egk
 
 struct CardScanView: View {
-    @State private var isShowingPopup = false
     
     var body: some View {
         VStack {
@@ -38,7 +37,6 @@ struct CardScanView: View {
                 .multilineTextAlignment(.center)
             
             Button(action: {
-                isShowingPopup.toggle()
                 Task {
                     await CardReaderManager()
                 }
@@ -57,52 +55,6 @@ struct CardScanView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $isShowingPopup, content: {
-            CardScanPopupView(isShowingPopup: $isShowingPopup)
-        })
-    }
-}
-
-struct CardScanPopupView: View {
-    @Binding var isShowingPopup: Bool
-    @State private var progressValue: Float = 0.0
-    @State private var isFinished = false
-    
-    var body: some View {
-        VStack {
-            Text("Bereit zum Scannen")
-                .font(.headline)
-                .padding(.top, 10)
-            
-            Image("nfc")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 150, height: 150)
-            
-            Text("NFC wird gelesen. Bitte Gesundheitskarte ruhig und lange genug an das Phone halten")
-                .font(.subheadline)
-                .padding(.top, 10)
-                .multilineTextAlignment(.center)
-            
-            ProgressView(value: progressValue, total: 100)
-                .padding(.top, 20)
-            
-            Button(action: {
-                isShowingPopup = false
-            }) {
-                Text("Abbrechen")
-                    .padding()
-                    .foregroundColor(.white)
-                    .background(Color.accentColor)
-                    .cornerRadius(10)
-            }
-            .padding(.top, 20)
-        }
-        .padding()
-        .background(Color.white)
-        .cornerRadius(20)
-        .shadow(radius: 10)
-        .padding()
     }
 }
 
