@@ -24,5 +24,7 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>NFCReaderUsageDescription</key>
+		<string>NFC Tag!</string>
 </dict>
 </plist>
