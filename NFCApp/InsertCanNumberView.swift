@@ -8,11 +8,15 @@
 import Foundation
 import SwiftUI
 import Combine
+import Broker
 
 struct InsertCanNumberView: View {
+    @EnvironmentObject var webSocketClientManager: WebSocketClientManager
+    
     @State private var digits = Array(repeating: "", count: 6)
     @State private var activeTextFieldIndex: Int? = nil
     @State private var isCANComplete = false
+    @State private var canNumber = ""
     
     var body: some View {
         NavigationView {
@@ -43,7 +47,8 @@ struct InsertCanNumberView: View {
                             .frame(width: 1, height: 100)
                             .onChange(of: digits[index]) {
                                 if digits.joined().count == 6 {
-                                    print("CAN number:", digits.joined())
+                                    canNumber = digits.joined()
+                                    print("CAN number:", canNumber)
                                     isCANComplete = true
                                 }
                                 else if digits[index].count == 1 {
@@ -54,7 +59,8 @@ struct InsertCanNumberView: View {
                 }
                 .frame(alignment: .center)
                 .navigationDestination(isPresented: $isCANComplete) {
-                    CardScanView()
+                    CardScanView(canNumber: canNumber)
+                        .environmentObject(webSocketClientManager)
                 }
             }
         }
@@ -144,6 +150,6 @@ struct CustomTextField: UIViewRepresentable {
 
 struct InsertCanNumberView_Previews: PreviewProvider {
     static var previews: some View {
-        InsertCanNumberView()
+        InsertCanNumberView().environmentObject(MockWebSocketClientManager())
     }
 }
