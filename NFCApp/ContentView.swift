@@ -6,7 +6,7 @@ struct ContentView: View {
     @State private var isShowingPopup = true
     @State private var selectedStringIndex = 0
     @State private var brokerUrl = ""
-    @State private var webSocketClient: WebSocketClient!
+    @StateObject private var webSocketClientManager = WebSocketClientManager()
     
     @State private var navigateToInsertCanNumberView = false
     
@@ -54,16 +54,14 @@ struct ContentView: View {
             .sheet(isPresented: $isShowingPopup) {
                 PopupView(longStrings: BrokerOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
                     self.brokerUrl = url
+                    self.isShowingPopup = false
+                    self.webSocketClientManager.connect(to: url)
                     print("Selected broker URL: \(url)")
                 }, isShowingPopup: $isShowingPopup)
             }
-            .onReceive(Just(brokerUrl)) { url in
-                if !url.isEmpty {
-                    webSocketClient = WebSocketClient(brokerUrl: url)
-                }
-            }
             .navigationDestination(isPresented: $navigateToInsertCanNumberView) {
                 InsertCanNumberView()
+                    .environmentObject(webSocketClientManager)
             }
         }
     }
@@ -107,6 +105,6 @@ struct LogoNavigationBarItem: View {
 
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View {
-        ContentView()
+        ContentView().environmentObject(MockWebSocketClientManager())
     }
 }

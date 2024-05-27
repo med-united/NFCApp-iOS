@@ -13,9 +13,10 @@ public class WebSocketClient: WebSocketDelegate {
     var socket: WebSocket!
     var isConnected = false
     
-    public init(brokerUrl: String) {
+    public init() {}
+    
+    public func connect(to brokerUrl: String) {
         var request = URLRequest(url: URL(string: brokerUrl)!)
-        
         request.timeoutInterval = 10
         self.socket = WebSocket(request: request)
         self.socket.delegate = self
@@ -68,6 +69,22 @@ public class WebSocketClient: WebSocketDelegate {
             print("websocket encountered an error: \(e.localizedDescription)")
         } else {
             print("websocket encountered an error")
+        }
+    }
+    
+    public func send(_ value: Any, onSuccess: @escaping ()-> Void) {
+        guard JSONSerialization.isValidJSONObject(value) else {
+            print("[WEBSOCKET] Value is not a valid JSON object.\n \(value)")
+            return
+        }
+        
+        do {
+            let data = try JSONSerialization.data(withJSONObject: value, options: [])
+            socket.write(data: data) {
+                onSuccess()
+            }
+        } catch let error {
+            print("[WEBSOCKET] Error serializing JSON:\n\(error)")
         }
     }
 }

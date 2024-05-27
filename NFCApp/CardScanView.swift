@@ -9,8 +9,11 @@ import Foundation
 import SwiftUI
 import CoreNFC
 import Egk
+import Broker
 
 struct CardScanView: View {
+    @EnvironmentObject var webSocketClientManager: WebSocketClientManager
+    var canNumber: String
     
     var body: some View {
         VStack {
@@ -37,9 +40,7 @@ struct CardScanView: View {
                 .multilineTextAlignment(.center)
             
             Button(action: {
-                Task {
-                    await CardReaderManager()
-                }
+                startCardScan()
             }) {
                 Label("Karte verbinden", systemImage: "person.text.rectangle")
                     .padding()
@@ -56,11 +57,42 @@ struct CardScanView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
     }
+    
+    func startCardScan() {
+        Task {
+            let cardReaderManager = CardReaderManager()
+            do {
+                let (cardData, cardSessionId) = try await cardReaderManager.scanCard(canNumber: canNumber)
+
+                let base64Encoded = cardData.base64EncodedString()
+                let newUUID = UUID().uuidString
+
+                let registerEgk = """
+                [
+                    {
+                        "type": "registerEGK",
+                        "payload": "\(base64Encoded)"
+                    },
+                    "\(cardSessionId)",
+                    "\(newUUID)"
+                ]
+                """
+
+                print(registerEgk)
+                webSocketClientManager.send(registerEgk) {
+                    print("SUCCESSFULLY SENT REGISTER EGK MESSAGE")
+                }
+                
+            } catch {
+                print("[ERROR] Failed to scan card: \(error)")
+            }
+        }
+    }
 }
 
 struct CardScanView_Previews: PreviewProvider {
     static var previews: some View {
-        CardScanView()
+        CardScanView(canNumber: "123456").environmentObject(MockWebSocketClientManager())
     }
 }
 
