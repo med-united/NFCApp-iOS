@@ -25,7 +25,7 @@ struct InsertCanNumberView: View {
                     .resizable()
                     .scaledToFit()
                 
-                Text("SCHRITT 2")
+                Text("SCHRITT 3")
                     .font(.headline)
                     .foregroundColor(.accentColor)
                 

@@ -23,7 +23,7 @@ struct CardScanView: View {
                 .frame(maxHeight: 400)
                 .padding(.bottom, 20)
             
-            Text("SCHRITT 3")
+            Text("SCHRITT 4")
                 .font(.headline)
                 .foregroundColor(.accentColor)
             

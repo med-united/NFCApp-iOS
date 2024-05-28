@@ -8,7 +8,7 @@ struct ContentView: View {
     @State private var brokerUrl = ""
     @StateObject private var webSocketClientManager = WebSocketClientManager()
     
-    @State private var navigateToInsertCanNumberView = false
+    @State private var navigateToPhoneVerificationView = false
     
     var body: some View {
         NavigationStack {
@@ -33,13 +33,18 @@ struct ContentView: View {
                     .padding(.top, 10)
                 
                 Text("Wie möchten Sie Ihr E-Rezept einlösen?")
-                    .font(.headline)
+                    .font(.subheadline)
                     .foregroundColor(.gray)
                 
                 Button(action: {
-                    navigateToInsertCanNumberView = true
+                    navigateToPhoneVerificationView = true
                 }) {
-                    Text("Go to Second Screen")
+                    Label("Telefonnummer verifizieren", systemImage: "phone.badge.plus")
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .foregroundColor(.white)
+                        .background(Color.accentColor)
+                        .cornerRadius(10)
                 }
                 .padding()
                 
@@ -59,8 +64,8 @@ struct ContentView: View {
                     print("Selected broker URL: \(url)")
                 }, isShowingPopup: $isShowingPopup)
             }
-            .navigationDestination(isPresented: $navigateToInsertCanNumberView) {
-                InsertCanNumberView()
+            .navigationDestination(isPresented: $navigateToPhoneVerificationView) {
+                PhoneVerificationView()
                     .environmentObject(webSocketClientManager)
             }
         }
@@ -91,15 +96,6 @@ struct PopupView: View {
             
             Spacer()
         }
-    }
-}
-
-struct LogoNavigationBarItem: View {
-    var body: some View {
-        Image("logo")
-            .resizable()
-            .scaledToFit()
-            .frame(width: 200)
     }
 }
 
