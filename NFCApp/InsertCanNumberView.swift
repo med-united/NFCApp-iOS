@@ -14,9 +14,11 @@ struct InsertCanNumberView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager
     
     @State private var digits = Array(repeating: "", count: 6)
-    @State private var activeTextFieldIndex: Int? = nil
+    @State private var activeTextFieldIndex: Int? = 0
     @State private var isCANComplete = false
     @State private var canNumber = ""
+    
+    @FocusState private var focusedField: Int?
     
     var body: some View {
         NavigationView {
@@ -43,15 +45,15 @@ struct InsertCanNumberView: View {
                 
                 HStack(spacing: 55) {
                     ForEach(digits.indices, id: \.self) { index in
-                        DigitTextField(text: $digits[index], isActive: index == activeTextFieldIndex)
+                        DigitTextField(text: $digits[index])
                             .frame(width: 1, height: 100)
+                            .focused($focusedField, equals: index)
                             .onChange(of: digits[index]) {
                                 if digits.joined().count == 6 {
                                     canNumber = digits.joined()
                                     print("CAN number:", canNumber)
                                     isCANComplete = true
-                                }
-                                else if digits[index].count == 1 {
+                                } else if digits[index].count == 1 {
                                     moveToNextTextField(currentIndex: index)
                                 }
                             }
@@ -63,6 +65,9 @@ struct InsertCanNumberView: View {
                         .environmentObject(webSocketClientManager)
                 }
             }
+            .onAppear {
+                focusedField = activeTextFieldIndex
+            }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -70,19 +75,20 @@ struct InsertCanNumberView: View {
             }
         }
     }
+    
     private func moveToNextTextField(currentIndex: Int) {
         if currentIndex < digits.count - 1 {
             activeTextFieldIndex = currentIndex + 1
+            focusedField = activeTextFieldIndex
         }
     }
 }
 
 struct DigitTextField: View {
     @Binding var text: String
-    var isActive: Bool
     
     var body: some View {
-        CustomTextField(text: $text, isActive: isActive)
+        CustomTextField(text: $text)
             .frame(width: 20, height: 38)
             .font(.title)
             .padding()
@@ -96,7 +102,6 @@ struct DigitTextField: View {
 
 struct CustomTextField: UIViewRepresentable {
     @Binding var text: String
-    var isActive: Bool
     
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField()
@@ -110,19 +115,6 @@ struct CustomTextField: UIViewRepresentable {
     
     func updateUIView(_ uiView: UITextField, context: Context) {
         uiView.text = text
-        if isActive {
-            DispatchQueue.main.async {
-                if !uiView.isFirstResponder {
-                    uiView.becomeFirstResponder()
-                }
-            }
-        } else {
-            DispatchQueue.main.async {
-                if uiView.isFirstResponder {
-                    uiView.resignFirstResponder()
-                }
-            }
-        }
     }
     
     func makeCoordinator() -> Coordinator {
