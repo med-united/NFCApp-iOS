@@ -62,25 +62,24 @@ struct CardScanView: View {
         Task {
             let cardReaderManager = CardReaderManager()
             do {
-                let (cardData, cardSessionId) = try await cardReaderManager.scanCard(canNumber: canNumber)
-
+                let cardData = try await cardReaderManager.scanCard(canNumber: canNumber, cardSessionId: webSocketClientManager.cardSessionId!)
                 let base64Encoded = cardData.base64EncodedString()
                 let newUUID = UUID().uuidString
-
-                let registerEgk = """
+                
+                let registerEgkMessage = """
                 [
                     {
                         "type": "registerEGK",
                         "payload": "\(base64Encoded)"
                     },
-                    "\(cardSessionId)",
+                    "\(webSocketClientManager.cardSessionId!)",
                     "\(newUUID)"
                 ]
                 """
 
-                print(registerEgk)
-                webSocketClientManager.send(registerEgk) {
-                    print("SUCCESSFULLY SENT REGISTER EGK MESSAGE")
+                print(registerEgkMessage)
+                webSocketClientManager.send(registerEgkMessage) {
+                    print("SUCCESSFULLY SENT REGISTEREGK MESSAGE")
                 }
                 
             } catch {

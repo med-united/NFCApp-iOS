@@ -8,7 +8,8 @@
 import Combine
 
 public class WebSocketClientManager: ObservableObject {
-    @Published var webSocketClient: WebSocketClient?
+    @Published public var webSocketClient: WebSocketClient?
+    @Published public var cardSessionId: String?
     
     public init() {
         self.webSocketClient = WebSocketClient()

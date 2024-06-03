@@ -23,13 +23,13 @@ public class CardReaderManager {
         self.nfcScannerController = NFCScannerController()
     }
     
-    public func scanCard(canNumber: String) async throws -> (Data, String) {
-        let (cardData, cardSessionId) = await nfcScannerController.readEgkData(can: canNumber)
+    public func scanCard(canNumber: String, cardSessionId: String) async throws -> Data {
+        let cardData = await nfcScannerController.readEgkData(can: canNumber, cardSessionId: cardSessionId)
         
-        guard let cardData = cardData, let cardSessionId = cardSessionId else {
+        guard let cardData = cardData else {
             throw NFCHealthCardSessionError.couldNotInitializeSession
         }
         
-        return (cardData, cardSessionId)
+        return cardData
     }
 }

@@ -14,7 +14,7 @@ import SwiftUI
 protocol ScannerController {
     var state: Published<ViewState<Bool, Error>>.Publisher { get }
 
-    func readEgkData(can: String) async -> (Data?, String?)
+    func readEgkData(can: String, cardSessionId: String) async -> Data?
     func dismissError() async
 }
 
@@ -39,8 +39,8 @@ class NFCScannerViewModel: ObservableObject {
             .store(in: &disposables)
     }
 
-    func readEgkData(can: String) async {
-        let (cardData, cardSessionId) = await scannerController.readEgkData(can: can)
+    func readEgkData(can: String, cardSessionId: String) async {
+        let cardData = await scannerController.readEgkData(can: can, cardSessionId: cardSessionId)
         Task { @MainActor in
             if let cardData = cardData {
                 self.state = .value(true)

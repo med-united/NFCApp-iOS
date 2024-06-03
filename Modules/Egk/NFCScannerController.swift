@@ -62,13 +62,11 @@ public class NFCScannerController: ScannerController {
         connectionErrorMessage: NSLocalizedString("connectionErrorMessage", comment: "")
     )
     
-    func readEgkData(can: String) async -> (Data?, String?) {
-        if case .loading = await pState { return (nil, nil) }
+    func readEgkData(can: String, cardSessionId: String) async -> (Data?) {
+        if case .loading = await pState { return nil }
         Task { @MainActor in
             self.pState = .loading(nil)
         }
-        
-        var cardSessionId: String? = nil
         
         guard let nfcHealthCardSession = NFCHealthCardSession(messages: messages, can: can, operation: { session in
             let cEgkAutCVCE256Length = 0x00DE
@@ -81,10 +79,8 @@ public class NFCScannerController: ScannerController {
                     resultDict[tagName] = base64String
                 }
             }
-            
-            cardSessionId = UUID().uuidString
+
             resultDict["cardSessionId"] = cardSessionId
-            
             resultDict["client"] = "COM"
             
             try await transmitAndStoreResult(
@@ -161,7 +157,7 @@ public class NFCScannerController: ScannerController {
         })
         else {
             Task { @MainActor in self.pState = .error(NFCHealthCardSessionError.couldNotInitializeSession) }
-            return (nil, nil)
+            return nil
         }
         
         let readEgkData: Data
@@ -179,13 +175,13 @@ public class NFCScannerController: ScannerController {
                 }
             }
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
-            return (nil, cardSessionId)
+            return nil
         } catch {
             Task { @MainActor in self.pState = .error(error) }
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
-            return (nil, cardSessionId)
+            return nil
         }
         
-        return (readEgkData, cardSessionId)
+        return readEgkData
     }
 }
