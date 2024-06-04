@@ -56,6 +56,16 @@ struct CardScanView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .onReceive(NotificationCenter.default.publisher(for: .didReceiveSendAPDU)) { notification in
+            if let info = notification.object as? [String: String],
+               let payload = info["payload"],
+               let correlationId = info["correlationId"] {
+                print("Payload from sendAPDU message: \(payload)")
+                print("Correlation ID from sendAPDU message: \(correlationId)")
+            } else {
+                print("Failed to extract payload and correlationId from notification.")
+            }
+        }
     }
     
     func startCardScan() {
@@ -76,7 +86,7 @@ struct CardScanView: View {
                     "\(newUUID)"
                 ]
                 """
-
+                
                 print(registerEgkMessage)
                 webSocketClientManager.send(registerEgkMessage) {
                     print("SUCCESSFULLY SENT REGISTEREGK MESSAGE")

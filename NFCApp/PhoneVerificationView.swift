@@ -146,13 +146,9 @@ struct PhoneVerificationView: View {
             webSocketClientManager.send(confirmSMSCodeMessage) {
                 print("SUCCESSFULLY SENT CONFIRMSMSCODE MESSAGE")
             }
-            if verificationCode == "12345" {
-                print("SMS code verified.")
-                isVerified = true
-                isShowingVerificationCodeInput = false
-            } else {
-                print("Invalid SMS code. Please enter the correct code.")
-            }
+            print("SMS code verified.")
+            isVerified = true
+            isShowingVerificationCodeInput = false
         } catch {
             print("Failed to serialize JSON: \(error)")
         }

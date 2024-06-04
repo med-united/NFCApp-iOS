@@ -7,11 +7,14 @@
 
 import Foundation
 import Starscream
+import Combine
 
 public class WebSocketClient: WebSocketDelegate {
     
     var socket: WebSocket!
     var isConnected = false
+    
+    public let messagePublisher = PassthroughSubject<String, Never>()
     
     public init() {}
     
@@ -35,6 +38,7 @@ public class WebSocketClient: WebSocketDelegate {
             print("-- Websocket is disconnected: \(reason) with code: \(code)")
         case .text(let string):
             print("-- Received text: \(string)")
+            messagePublisher.send(string)
         case .binary(let data):
             print("-- Received data: \(data.count)")
         case .ping(_):
