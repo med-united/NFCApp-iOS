@@ -184,4 +184,70 @@ public class NFCScannerController: ScannerController {
         
         return readEgkData
     }
+    
+    func sendCommand(command: APDU.Command) async -> (Data?) {
+        if case .loading = await pState { return nil }
+        Task { @MainActor in
+            self.pState = .loading(nil)
+        }
+        
+        guard let nfcHealthCardSession = NFCHealthCardSession(messages: messages, can: "634344", operation: { session -> Data in
+            print("Sending command:")
+            print("Bytes: \(command.bytes.base64EncodedString())")
+            if let commandData = command.data {
+                print("Data: \(commandData.base64EncodedString())")
+            }
+            
+            do {
+                let response = try await session.card.currentCardChannel.transmitAsync(command: command, writeTimeout: 0, readTimeout: 0)
+                print("Response received:")
+                print(response)
+                print(response.data)
+                print(response.data?.base64EncodedData())
+                if let responseData = response.data {
+                    print("Hex: \(responseData.hexString())")
+                    print("Base64: \(responseData.base64EncodedString())")
+                    return responseData
+                } else {
+                    print("Response data is nil")
+                    return Data()
+                }
+            } catch {
+                print("Error transmitting command: \(error.localizedDescription)")
+                return Data()
+            }
+        })
+        else {
+            Task { @MainActor in
+                self.pState = .error(NFCHealthCardSessionError.couldNotInitializeSession)
+            }
+            return nil
+        }
+        
+        let responseToCommandSent: Data
+        do {
+            let responseToCommandSent = try await nfcHealthCardSession.executeOperation()
+            print("Final response data: \(responseToCommandSent)")
+            Task { @MainActor in self.pState = .idle }
+            return responseToCommandSent
+            
+        } catch let error as NFCHealthCardSessionError {
+            Task { @MainActor in
+                switch error {
+                case .wrongCAN:
+                    self.pState = .error(NFCScannerController.Error.wrongCAN)
+                case .unsupportedTag:
+                    self.pState = .error(NFCScannerController.Error.unsupportedTag)
+                default:
+                    self.pState = .error(NFCScannerController.Error.cardError(error))
+                }
+            }
+            nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
+            return nil
+        } catch {
+            Task { @MainActor in self.pState = .error(error) }
+            nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
+            return nil
+        }
+    }
 }
