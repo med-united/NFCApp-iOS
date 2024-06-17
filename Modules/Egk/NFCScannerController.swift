@@ -44,6 +44,7 @@ public class NFCScannerController: ScannerController {
     }
     
     var cancellable: AnyCancellable?
+    private let asyncSemaphore = AsyncSemaphore(value: 1)
     
     @MainActor
     func dismissError() async {
@@ -62,7 +63,10 @@ public class NFCScannerController: ScannerController {
         connectionErrorMessage: NSLocalizedString("connectionErrorMessage", comment: "")
     )
     
-    func readEgkData(can: String, cardSessionId: String) async -> (Data?) {
+    func readEgkData(can: String, cardSessionId: String) async -> Data? {
+        await asyncSemaphore.wait()
+        defer { Task { await asyncSemaphore.signal() } }
+        
         if case .loading = await pState { return nil }
         Task { @MainActor in
             self.pState = .loading(nil)
@@ -145,8 +149,6 @@ public class NFCScannerController: ScannerController {
                 tagName: "x509AuthECC"
             )
             
-            //session.updateAlert(message: NSLocalizedString("nfc_txt_msg_signing", comment: ""))
-            
             session.updateAlert(message: NSLocalizedString("Success", comment: ""))
             
             let jsonData = try JSONSerialization.data(withJSONObject: resultDict, options: [])
@@ -160,9 +162,9 @@ public class NFCScannerController: ScannerController {
             return nil
         }
         
-        let readEgkData: Data
         do {
-            readEgkData = try await nfcHealthCardSession.executeOperation()
+            let readEgkData = try await nfcHealthCardSession.executeOperation()
+            return readEgkData
         } catch let error as NFCHealthCardSessionError {
             Task { @MainActor in
                 switch error {
@@ -181,37 +183,32 @@ public class NFCScannerController: ScannerController {
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
             return nil
         }
-        
-        return readEgkData
     }
     
-    func sendCommand(command: APDU.Command) async -> (Data?) {
-        if case .loading = await pState { return nil }
+    func sendCommand(command: APDU.Command) async -> Data? {
+        await asyncSemaphore.wait()
+        defer { Task { await asyncSemaphore.signal() } }
+        
         Task { @MainActor in
             self.pState = .loading(nil)
         }
         
         guard let nfcHealthCardSession = NFCHealthCardSession(messages: messages, can: "634344", operation: { session -> Data in
-            print("Sending command:")
-            print("Bytes: \(command.bytes.base64EncodedString())")
             if let commandData = command.data {
                 print("Data: \(commandData.base64EncodedString())")
             }
             
             do {
-                let response = try await session.card.currentCardChannel.transmitAsync(command: command, writeTimeout: 0, readTimeout: 0)
-                print("Response received:")
-                print(response)
-                print(response.data)
-                print(response.data?.base64EncodedData())
-                if let responseData = response.data {
-                    print("Hex: \(responseData.hexString())")
-                    print("Base64: \(responseData.base64EncodedString())")
-                    return responseData
-                } else {
-                    print("Response data is nil")
-                    return Data()
+                let response = try await session.card.currentCardChannel.transmitAsync(command: command, writeTimeout: 1000, readTimeout: 1000)
+                var resultDict = [String: String]()
+                resultDict["response"] = encodeResponseToBase64(sw: response.sw)
+                
+                let jsonData = try JSONSerialization.data(withJSONObject: resultDict, options: [])
+                if let jsonString = String(data: jsonData, encoding: .utf8) {
+                    print(jsonString)
                 }
+                return jsonData
+
             } catch {
                 print("Error transmitting command: \(error.localizedDescription)")
                 return Data()
@@ -224,10 +221,8 @@ public class NFCScannerController: ScannerController {
             return nil
         }
         
-        let responseToCommandSent: Data
         do {
             let responseToCommandSent = try await nfcHealthCardSession.executeOperation()
-            print("Final response data: \(responseToCommandSent)")
             Task { @MainActor in self.pState = .idle }
             return responseToCommandSent
             
@@ -245,9 +240,47 @@ public class NFCScannerController: ScannerController {
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
             return nil
         } catch {
-            Task { @MainActor in self.pState = .error(error) }
+            Task { @MainActor in
+                self.pState = .error(error)
+            }
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
             return nil
+        }
+    }
+}
+
+func encodeResponseToBase64(sw: UInt16) -> String? {
+    var swBigEndian = sw.bigEndian
+    let swData = withUnsafeBytes(of: &swBigEndian) { Data($0) }
+    let base64Encoded = swData.base64EncodedString()
+    
+    return base64Encoded
+}
+
+actor AsyncSemaphore {
+    private var value: Int
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    
+    init(value: Int) {
+        self.value = value
+    }
+    
+    func wait() async {
+        if value > 0 {
+            value -= 1
+        } else {
+            await withCheckedContinuation { continuation in
+                waiters.append(continuation)
+            }
+        }
+    }
+    
+    func signal() {
+        if let continuation = waiters.first {
+            waiters.removeFirst()
+            continuation.resume()
+        } else {
+            value += 1
         }
     }
 }

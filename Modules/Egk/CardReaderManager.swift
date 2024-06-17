@@ -33,7 +33,7 @@ public class CardReaderManager {
         return cardData
     }
     
-    public func sendCommand(apdu: String) async {
+    public func sendCommand(apdu: String) async throws -> Data {
         print("apdu received by sendCommand:")
         print(apdu)
 
@@ -49,14 +49,12 @@ public class CardReaderManager {
             print("Unwrapped APDU DATA Base64: \(commandApdu.data?.base64EncodedString())")
             print("Unwrapped APDU BYTES Base64: \(commandApdu.bytes.base64EncodedString())")
               
-            let cardData = await nfcScannerController.sendCommand(command: commandApdu)
-            
-            guard let cardData = cardData else {
-                throw NFCHealthCardSessionError.couldNotInitializeSession
-            }
+            let commandResponseData = await nfcScannerController.sendCommand(command: commandApdu)!
+            return commandResponseData
             
         } catch {
             print("NOT WORKING :( \(error)")
+            throw error
         }
     }
     

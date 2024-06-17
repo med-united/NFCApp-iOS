@@ -14,6 +14,7 @@ import Broker
 struct CardScanView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager
     var canNumber: String
+    let cardReaderManager = CardReaderManager()
     
     var body: some View {
         VStack {
@@ -61,7 +62,43 @@ struct CardScanView: View {
                let payload = info["payload"],
                let correlationId = info["correlationId"] {
                 print("Payload from sendAPDU message: \(payload)")
-                print("Correlation ID from sendAPDU message: \(correlationId)")
+                print("CorrelationID from sendAPDU message: \(correlationId)")
+                
+                if let data = Data(base64Encoded: payload),
+                   let payloadString = String(data: data, encoding: .utf8) {
+                    if let payloadJson = try? JSONSerialization.jsonObject(with: Data(payloadString.utf8), options: []) as? [String: Any],
+                       let cardSessionId = payloadJson["cardSessionId"] as? String,
+                       let apdu = payloadJson["apdu"] as? String {
+                        print("Card Session ID: \(cardSessionId)")
+                        print("APDU: \(apdu)")
+                        
+                        Task {
+                            do {
+                                let responseData = try await cardReaderManager.sendCommand(apdu: apdu)
+                                print("Response from sendAPDU command sent: \(responseData.base64EncodedString())")
+                                let sendApduResponseMessage = """
+                                [
+                                    {
+                                        "type": "sendAPDUResponse",
+                                        "payload": "\(responseData.base64EncodedString())"
+                                    },
+                                    "\(cardSessionId)",
+                                    "\(correlationId)"
+                                ]
+                                """
+                                
+                                print(sendApduResponseMessage)
+                                webSocketClientManager.send(sendApduResponseMessage) {
+                                    print("SUCCESSFULLY SENT SENDAPDURESPONSE MESSAGE")
+                                }
+                            }
+                        }
+                    } else {
+                        print("Failed to parse the payload JSON.")
+                    }
+                } else {
+                    print("Failed to decode the base64 payload.")
+                }
             } else {
                 print("Failed to extract payload and correlationId from notification.")
             }
@@ -70,7 +107,6 @@ struct CardScanView: View {
     
     func startCardScan() {
         Task {
-            let cardReaderManager = CardReaderManager()
             do {
                 let cardData = try await cardReaderManager.scanCard(canNumber: canNumber, cardSessionId: webSocketClientManager.cardSessionId!)
                 let base64Encoded = cardData.base64EncodedString()
