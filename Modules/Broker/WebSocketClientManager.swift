@@ -13,6 +13,8 @@ public class WebSocketClientManager: ObservableObject {
     @Published public var cardSessionId: String?
     public var cancellables = Set<AnyCancellable>()
     
+    private var sendAPDUMessageCount = 0
+    
     public init() {
         self.webSocketClient = WebSocketClient()
         subscribeToWebSocketMessages()
@@ -54,7 +56,14 @@ public class WebSocketClientManager: ObservableObject {
                let correlationId = jsonArray[2] as? String {
                 
                 print("Received sendAPDU message with payload: \(payload) and correlationId: \(correlationId)")
-                NotificationCenter.default.post(name: .didReceiveSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                
+                sendAPDUMessageCount += 1
+                
+                if (sendAPDUMessageCount == 1) {
+                    NotificationCenter.default.post(name: .didReceiveSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                } else if (sendAPDUMessageCount == 2) {
+                    NotificationCenter.default.post(name: .didReceiveSecondSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                }
             }
         } catch {
             print("Failed to parse JSON with error: \(error)")
@@ -63,7 +72,8 @@ public class WebSocketClientManager: ObservableObject {
 }
 
 extension Notification.Name {
-    public static let didReceiveSendAPDU = Notification.Name("didReceiveSendAPDU")
+    static let didReceiveSendAPDU = Notification.Name("didReceiveSendAPDU")
+    static let didReceiveSecondSendAPDU = Notification.Name("didReceiveSecondSendAPDU")
 }
 
 public class MockWebSocketClientManager: WebSocketClientManager {

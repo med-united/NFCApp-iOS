@@ -16,6 +16,9 @@ import Helper
 import NFCCardReaderProvider
 
 public class NFCScannerController: ScannerController {
+    var observer: NSObjectProtocol?
+    var receivedPayload: String?
+    
     public enum Error: Swift.Error, LocalizedError {
         case cardError(NFCHealthCardSessionError)
         case invalidCanOrPinFormat
@@ -44,7 +47,6 @@ public class NFCScannerController: ScannerController {
     }
     
     var cancellable: AnyCancellable?
-    private let asyncSemaphore = AsyncSemaphore(value: 1)
     
     @MainActor
     func dismissError() async {
@@ -63,14 +65,17 @@ public class NFCScannerController: ScannerController {
         connectionErrorMessage: NSLocalizedString("connectionErrorMessage", comment: "")
     )
     
-    func readEgkData(can: String, cardSessionId: String) async -> Data? {
-        await asyncSemaphore.wait()
-        defer { Task { await asyncSemaphore.signal() } }
-        
-        if case .loading = await pState { return nil }
-        Task { @MainActor in
-            self.pState = .loading(nil)
+    deinit {
+        if let observer = observer {
+            NotificationCenter.default.removeObserver(observer)
         }
+    }
+    
+    func readEgkData(can: String, cardSessionId: String) async -> Data? {
+        if case .loading = await pState { return nil }
+        await MainActor.run {
+                self.pState = .loading(nil)
+            }
         
         guard let nfcHealthCardSession = NFCHealthCardSession(messages: messages, can: can, operation: { session in
             let cEgkAutCVCE256Length = 0x00DE
@@ -83,7 +88,25 @@ public class NFCScannerController: ScannerController {
                     resultDict[tagName] = base64String
                 }
             }
+            
+            let observer = NotificationCenter.default.addObserver(forName: .sendCommandReceived, object: nil, queue: nil) { [weak self] notification in
+                
+                guard let self = self else { return }
+                Task {
+                    do {
+                        if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
+                            let firstCommandToSend = payload
+                            print(">>>>>Received payload from notification: \(firstCommandToSend)")
+                            
+                            self.receivedPayload = firstCommandToSend
 
+                        } else {
+                            print("Not the expected String object")
+                        }
+                    }
+                }
+            }
+            
             resultDict["cardSessionId"] = cardSessionId
             resultDict["client"] = "COM"
             
@@ -155,6 +178,41 @@ public class NFCScannerController: ScannerController {
             if let jsonString = String(data: jsonData, encoding: .utf8) {
                 print(jsonString)
             }
+            
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .egkDataReceived, object: jsonData)
+            }
+            
+            try await Task.sleep(nanoseconds: 5 * 1_000_000_000)
+            
+            let data = Data(base64Encoded: self.receivedPayload!)
+            
+            let apduMessage = [UInt8](data!)
+            do {
+                let commandApdu = try unwrapCommandApdu(apduMessage: apduMessage)
+                print("Unwrapped APDU Command: \(commandApdu)")
+                print("Unwrapped APDU DATA Base64: \(commandApdu.data?.base64EncodedString())")
+                print("Unwrapped APDU BYTES Base64: \(commandApdu.bytes.base64EncodedString())")
+                
+                let response = try await session.card.currentCardChannel.transmitAsync(command: commandApdu, writeTimeout: 3000, readTimeout: 3000)
+                print("hereee")
+                var resultDict2 = [String: String]()
+                resultDict2["response"] = encodeResponseToBase64(sw: response.sw)
+                
+                let jsonData2 = try JSONSerialization.data(withJSONObject: resultDict2, options: [])
+                if let jsonString2 = String(data: jsonData2, encoding: .utf8) {
+                    print(jsonString2)
+                }
+                
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .receivedFirstSendAPDUResponse, object: jsonData2)
+                }
+                
+            } catch {
+                print("NOT WORKING :( \(error)")
+                throw error
+            }
+            
             return jsonData
         })
         else {
@@ -184,69 +242,6 @@ public class NFCScannerController: ScannerController {
             return nil
         }
     }
-    
-    func sendCommand(command: APDU.Command) async -> Data? {
-        await asyncSemaphore.wait()
-        defer { Task { await asyncSemaphore.signal() } }
-        
-        Task { @MainActor in
-            self.pState = .loading(nil)
-        }
-        
-        guard let nfcHealthCardSession = NFCHealthCardSession(messages: messages, can: "634344", operation: { session -> Data in
-            if let commandData = command.data {
-                print("Data: \(commandData.base64EncodedString())")
-            }
-            
-            do {
-                let response = try await session.card.currentCardChannel.transmitAsync(command: command, writeTimeout: 1000, readTimeout: 1000)
-                var resultDict = [String: String]()
-                resultDict["response"] = encodeResponseToBase64(sw: response.sw)
-                
-                let jsonData = try JSONSerialization.data(withJSONObject: resultDict, options: [])
-                if let jsonString = String(data: jsonData, encoding: .utf8) {
-                    print(jsonString)
-                }
-                return jsonData
-
-            } catch {
-                print("Error transmitting command: \(error.localizedDescription)")
-                return Data()
-            }
-        })
-        else {
-            Task { @MainActor in
-                self.pState = .error(NFCHealthCardSessionError.couldNotInitializeSession)
-            }
-            return nil
-        }
-        
-        do {
-            let responseToCommandSent = try await nfcHealthCardSession.executeOperation()
-            Task { @MainActor in self.pState = .idle }
-            return responseToCommandSent
-            
-        } catch let error as NFCHealthCardSessionError {
-            Task { @MainActor in
-                switch error {
-                case .wrongCAN:
-                    self.pState = .error(NFCScannerController.Error.wrongCAN)
-                case .unsupportedTag:
-                    self.pState = .error(NFCScannerController.Error.unsupportedTag)
-                default:
-                    self.pState = .error(NFCScannerController.Error.cardError(error))
-                }
-            }
-            nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
-            return nil
-        } catch {
-            Task { @MainActor in
-                self.pState = .error(error)
-            }
-            nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
-            return nil
-        }
-    }
 }
 
 func encodeResponseToBase64(sw: UInt16) -> String? {
@@ -257,30 +252,23 @@ func encodeResponseToBase64(sw: UInt16) -> String? {
     return base64Encoded
 }
 
-actor AsyncSemaphore {
-    private var value: Int
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-    
-    init(value: Int) {
-        self.value = value
+public func unwrapCommandApdu(apduMessage: [UInt8]) throws -> APDU.Command {
+    let apduData = Message.getAPDUData(body: apduMessage)
+    let commandApdu: APDU.Command
+    if !apduData.isEmpty {
+        let ne: Int? = (apduMessage[0] == 0x00 && apduMessage[1] == 0x88 && (apduMessage.count - 6) == Message.getAPDULength(apduData: apduMessage)) ? Int(apduMessage[apduMessage.count - 1]) : nil
+        commandApdu = try APDU.Command(cla: apduMessage[0], ins: apduMessage[1], p1: apduMessage[2], p2: apduMessage[3], data: Data(apduData), ne: ne)
+    } else if apduMessage.count == 4 {
+        commandApdu = try APDU.Command(cla: apduMessage[0], ins: apduMessage[1], p1: apduMessage[2], p2: apduMessage[3])
+    } else {
+        let ne: Int = apduMessage.count == 5 ? Message.expectedLength(apdu: apduMessage) : APDU.expectedLengthWildcardExtended
+        commandApdu = try APDU.Command(cla: apduMessage[0], ins: apduMessage[1], p1: apduMessage[2], p2: apduMessage[3], ne: ne)
     }
-    
-    func wait() async {
-        if value > 0 {
-            value -= 1
-        } else {
-            await withCheckedContinuation { continuation in
-                waiters.append(continuation)
-            }
-        }
-    }
-    
-    func signal() {
-        if let continuation = waiters.first {
-            waiters.removeFirst()
-            continuation.resume()
-        } else {
-            value += 1
-        }
-    }
+    return commandApdu
+}
+
+extension Notification.Name {
+    static let sendCommandReceived = Notification.Name("sendCommandReceived")
+    static let egkDataReceived = Notification.Name("egkDataReceived")
+    static let receivedFirstSendAPDUResponse = Notification.Name("receivedFirstSendAPDUResponse")
 }

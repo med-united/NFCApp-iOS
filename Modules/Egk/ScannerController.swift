@@ -16,7 +16,6 @@ protocol ScannerController {
     var state: Published<ViewState<Bool, Error>>.Publisher { get }
 
     func readEgkData(can: String, cardSessionId: String) async -> Data?
-    func sendCommand(command: APDU.Command) async -> Data?
     func dismissError() async
 }
 
