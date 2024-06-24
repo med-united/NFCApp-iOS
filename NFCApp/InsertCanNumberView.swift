@@ -61,7 +61,7 @@ struct InsertCanNumberView: View {
                 }
                 .frame(alignment: .center)
                 .navigationDestination(isPresented: $isCANComplete) {
-                    CardScanView(canNumber: canNumber)
+                    CardScanView(canNumber: canNumber, correlationId: "")
                         .environmentObject(webSocketClientManager)
                 }
             }

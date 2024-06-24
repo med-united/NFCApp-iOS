@@ -9,6 +9,7 @@ import Combine
 import Foundation
 import Helper
 import NFCCardReaderProvider
+import CardReaderProviderApi
 import SwiftUI
 
 protocol ScannerController {

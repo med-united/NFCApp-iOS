@@ -14,6 +14,9 @@ import Broker
 struct CardScanView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager
     var canNumber: String
+    let cardReaderManager = CardReaderManager()
+    @State var correlationId: String
+    @State var navigateToPrescriptionRetrieveView = false
     
     var body: some View {
         VStack {
@@ -49,6 +52,9 @@ struct CardScanView: View {
                     .cornerRadius(10)
             }
             .padding(.top, 10)
+            .navigationDestination(isPresented: $navigateToPrescriptionRetrieveView) {
+                PrescriptionRetrieveView()
+            }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -56,26 +62,11 @@ struct CardScanView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .onReceive(NotificationCenter.default.publisher(for: .didReceiveSendAPDU)) { notification in
-            if let info = notification.object as? [String: String],
-               let payload = info["payload"],
-               let correlationId = info["correlationId"] {
-                print("Payload from sendAPDU message: \(payload)")
-                print("Correlation ID from sendAPDU message: \(correlationId)")
-            } else {
-                print("Failed to extract payload and correlationId from notification.")
-            }
-        }
-    }
-    
-    func startCardScan() {
-        Task {
-            let cardReaderManager = CardReaderManager()
-            do {
-                let cardData = try await cardReaderManager.scanCard(canNumber: canNumber, cardSessionId: webSocketClientManager.cardSessionId!)
+        .onReceive(NotificationCenter.default.publisher(for: .egkDataReceived)) { notification in
+            if let cardData = notification.object as? Data {
                 let base64Encoded = cardData.base64EncodedString()
-                let newUUID = UUID().uuidString
                 
+                let newUUID = UUID().uuidString
                 let registerEgkMessage = """
                 [
                     {
@@ -91,7 +82,107 @@ struct CardScanView: View {
                 webSocketClientManager.send(registerEgkMessage) {
                     print("SUCCESSFULLY SENT REGISTEREGK MESSAGE")
                 }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .receivedFirstSendAPDU)) { notification in
+            if let info = notification.object as? [String: String],
+               let payload = info["payload"],
+               let receivedCorrelationId = info["correlationId"] {
+                correlationId = receivedCorrelationId
+                print("Payload from sendAPDU message: \(payload)")
+                print("CorrelationID from sendAPDU message: \(correlationId)")
                 
+                if let data = Data(base64Encoded: payload),
+                   let payloadString = String(data: data, encoding: .utf8) {
+                    if let payloadJson = try? JSONSerialization.jsonObject(with: Data(payloadString.utf8), options: []) as? [String: Any],
+                       let cardSessionId = payloadJson["cardSessionId"] as? String,
+                       let apdu = payloadJson["apdu"] as? String {
+                        
+                        let apduCommand: [String: Any] = ["payload": apdu]
+                        NotificationCenter.default.post(name: .sendFirstSendAPDUCommandReceived, object: apduCommand)
+                    } else {
+                        print("Failed to parse the payload JSON.")
+                    }
+                } else {
+                    print("Failed to decode the base64 payload.")
+                }
+            } else {
+                print("Failed to extract payload and correlationId from notification.")
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .receivedSecondSendAPDU)) { notification in
+            if let info = notification.object as? [String: String],
+               let payload = info["payload"],
+               let receivedCorrelationId = info["correlationId"] {
+                correlationId = receivedCorrelationId
+                
+                if let data = Data(base64Encoded: payload),
+                   let payloadString = String(data: data, encoding: .utf8) {
+                    if let payloadJson = try? JSONSerialization.jsonObject(with: Data(payloadString.utf8), options: []) as? [String: Any],
+                       let cardSessionId = payloadJson["cardSessionId"] as? String,
+                       let apdu = payloadJson["apdu"] as? String {
+                        
+                        let apduCommand: [String: Any] = ["payload": apdu]
+                        NotificationCenter.default.post(name: .sendSecondSendAPDUCommandReceived, object: apduCommand)
+                    } else {
+                        print("Failed to parse the payload JSON.")
+                    }
+                } else {
+                    print("Failed to decode the base64 payload.")
+                }
+            } else {
+                print("Failed to extract payload and correlationId from notification.")
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .receivedFirstSendAPDUResponse))
+        { notification in
+            if let firstSendAPDUResponseData = notification.object as? Data {
+                let base64Encoded = firstSendAPDUResponseData.base64EncodedString()
+                let sendApduResponseMessage = """
+                [
+                    {
+                        "type": "sendAPDUResponse",
+                        "payload": "\(base64Encoded)"
+                    },
+                    "\(webSocketClientManager.cardSessionId!)",
+                    "\(correlationId)"
+                ]
+                """
+                
+                print(sendApduResponseMessage)
+                webSocketClientManager.send(sendApduResponseMessage) {
+                    print("SUCCESSFULLY SENT SENDAPDURESPONSE MESSAGE")
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .receivedSecondSendAPDUResponse))
+        { notification in
+            if let secondSendAPDUResponseData = notification.object as? Data {
+                let base64Encoded = secondSendAPDUResponseData.base64EncodedString()
+                let sendApduResponseMessage = """
+                            [
+                                {
+                                    "type": "sendAPDUResponse",
+                                    "payload": "\(base64Encoded)"
+                                },
+                                "\(webSocketClientManager.cardSessionId!)",
+                                "\(correlationId)"
+                            ]
+                            """
+                
+                print(sendApduResponseMessage)
+                webSocketClientManager.send(sendApduResponseMessage) {
+                    print("SUCCESSFULLY SENT SENDAPDURESPONSE MESSAGE")
+                    navigateToPrescriptionRetrieveView = true
+                }
+            }
+        }
+    }
+    
+    func startCardScan() {
+        Task {
+            do {
+                _ = try await cardReaderManager.scanCard(canNumber: canNumber, cardSessionId: webSocketClientManager.cardSessionId!)
             } catch {
                 print("[ERROR] Failed to scan card: \(error)")
             }
@@ -99,9 +190,18 @@ struct CardScanView: View {
     }
 }
 
-struct CardScanView_Previews: PreviewProvider {
-    static var previews: some View {
-        CardScanView(canNumber: "123456").environmentObject(MockWebSocketClientManager())
-    }
+extension Notification.Name {
+    static let sendFirstSendAPDUCommandReceived = Notification.Name("sendFirstSendAPDUCommandReceived")
+    static let sendSecondSendAPDUCommandReceived = Notification.Name("sendSecondSendAPDUCommandReceived")
+    static let egkDataReceived = Notification.Name("egkDataReceived")
+    static let receivedFirstSendAPDU = Notification.Name("receivedFirstSendAPDU")
+    static let receivedSecondSendAPDU = Notification.Name("receivedSecondSendAPDU")
+    static let receivedFirstSendAPDUResponse = Notification.Name("receivedFirstSendAPDUResponse")
+    static let receivedSecondSendAPDUResponse = Notification.Name("receivedSecondSendAPDUResponse")
 }
 
+struct CardScanView_Previews: PreviewProvider {
+    static var previews: some View {
+        CardScanView(canNumber: "123456", correlationId: "a1b2c3d4e5").environmentObject(MockWebSocketClientManager())
+    }
+}

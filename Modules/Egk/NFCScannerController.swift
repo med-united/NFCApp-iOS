@@ -16,6 +16,10 @@ import Helper
 import NFCCardReaderProvider
 
 public class NFCScannerController: ScannerController {
+    var observer: NSObjectProtocol?
+    var receivedCommandFromFirstSendAPDU: String?
+    var receivedCommandFromSecondSendAPDU: String?
+    
     public enum Error: Swift.Error, LocalizedError {
         case cardError(NFCHealthCardSessionError)
         case invalidCanOrPinFormat
@@ -62,9 +66,16 @@ public class NFCScannerController: ScannerController {
         connectionErrorMessage: NSLocalizedString("connectionErrorMessage", comment: "")
     )
     
-    func readEgkData(can: String, cardSessionId: String) async -> (Data?) {
+    deinit {
+        if let observer = observer {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+    
+    // TO BE REFACTORED
+    func readEgkData(can: String, cardSessionId: String) async -> Data? {
         if case .loading = await pState { return nil }
-        Task { @MainActor in
+        await MainActor.run {
             self.pState = .loading(nil)
         }
         
@@ -79,7 +90,43 @@ public class NFCScannerController: ScannerController {
                     resultDict[tagName] = base64String
                 }
             }
-
+            
+            let observer = NotificationCenter.default.addObserver(forName: .sendFirstSendAPDUCommandReceived, object: nil, queue: nil) { [weak self] notification in
+                
+                guard let self = self else { return }
+                Task {
+                    do {
+                        if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
+                            let firstCommandToSend = payload
+                            print(">>>>>Received payload from notification: \(firstCommandToSend)")
+                            
+                            self.receivedCommandFromFirstSendAPDU = firstCommandToSend
+                            
+                        } else {
+                            print("Not the expected String object")
+                        }
+                    }
+                }
+            }
+            let observer2 = NotificationCenter.default.addObserver(forName: .sendSecondSendAPDUCommandReceived, object: nil, queue: nil) { [weak self] notification in
+                
+                guard let self = self else { return }
+                Task {
+                    do {
+                        if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
+                            let secondCommandToSend = payload
+                            print(">>>>>Received payload from notification: \(secondCommandToSend)")
+                            
+                            self.receivedCommandFromSecondSendAPDU = secondCommandToSend
+                            //self.receivedCommandFromSecondSendAPDU = "AIgAABiAJ2iBKVVWMVhA4OkEk6DpKQOEpc9dsmEA"
+                            
+                        } else {
+                            print("Not the expected String object")
+                        }
+                    }
+                }
+            }
+            
             resultDict["cardSessionId"] = cardSessionId
             resultDict["client"] = "COM"
             
@@ -145,14 +192,77 @@ public class NFCScannerController: ScannerController {
                 tagName: "x509AuthECC"
             )
             
-            //session.updateAlert(message: NSLocalizedString("nfc_txt_msg_signing", comment: ""))
-            
             session.updateAlert(message: NSLocalizedString("Success", comment: ""))
             
             let jsonData = try JSONSerialization.data(withJSONObject: resultDict, options: [])
             if let jsonString = String(data: jsonData, encoding: .utf8) {
                 print(jsonString)
             }
+            
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .egkDataReceived, object: jsonData)
+            }
+            
+            // TO BE CHANGED
+            try await Task.sleep(nanoseconds: 3 * 1_000_000_000)
+            
+            let firstSendAPDUCommand = Data(base64Encoded: self.receivedCommandFromFirstSendAPDU!)
+            let firstCommand = [UInt8](firstSendAPDUCommand!)
+            do {
+                let firstSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: firstCommand)
+                print("Unwrapped APDU Command: \(firstSendAPDUCommandReadyToSend)")
+                print("Unwrapped APDU DATA Base64: \(firstSendAPDUCommandReadyToSend.data?.base64EncodedString())")
+                print("Unwrapped APDU BYTES Base64: \(firstSendAPDUCommandReadyToSend.bytes.base64EncodedString())")
+                
+                let response = try await session.card.currentCardChannel.transmitAsync(command: firstSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
+                var responseToFirstAPDUCommand = ["response": encodeResponseToBase64(sw: response.sw)]
+                
+                let jsonData2 = try JSONSerialization.data(withJSONObject: responseToFirstAPDUCommand, options: [])
+                
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .receivedFirstSendAPDUResponse, object: jsonData2)
+                }
+                
+            } catch {
+                print("NOT WORKING :( \(error)")
+                throw error
+            }
+            
+            // TO BE CHANGED
+            try await Task.sleep(nanoseconds: 3 * 1_000_000_000)
+            
+            let secondSendAPDUCommand = Data(base64Encoded: self.receivedCommandFromSecondSendAPDU!)
+            let secondCommand = [UInt8](secondSendAPDUCommand!)
+            do {
+                let secondSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: secondCommand)
+                print("Unwrapped APDU Command: \(secondSendAPDUCommandReadyToSend)")
+                print("Unwrapped APDU DATA Base64: \(secondSendAPDUCommandReadyToSend.data?.base64EncodedString())")
+                print("Unwrapped APDU BYTES Base64: \(secondSendAPDUCommandReadyToSend.bytes.base64EncodedString())")
+                
+                let response = try await session.card.currentCardChannel.transmitAsync(command: secondSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
+                var resultDict3 = [String: String]()
+                print(encodeResponseToBase64(sw: response.sw))
+                var finalString = ""
+                if let data = response.data {
+                    let hexString = data.map { String(format: "%02x", $0) }.joined()
+                    finalString = hexString + "9000" // append SW
+                } else {
+                    print("response.data is nil")
+                }
+                let dataWithHex = hexStringToData(finalString)
+                resultDict3["response"] = dataWithHex?.base64EncodedString()
+                
+                let jsonData2 = try JSONSerialization.data(withJSONObject: resultDict3, options: [])
+                
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .receivedSecondSendAPDUResponse, object: jsonData2)
+                }
+                
+            } catch {
+                print("NOT WORKING :( \(error)")
+                throw error
+            }
+            
             return jsonData
         })
         else {
@@ -160,9 +270,9 @@ public class NFCScannerController: ScannerController {
             return nil
         }
         
-        let readEgkData: Data
         do {
-            readEgkData = try await nfcHealthCardSession.executeOperation()
+            let readEgkData = try await nfcHealthCardSession.executeOperation()
+            return readEgkData
         } catch let error as NFCHealthCardSessionError {
             Task { @MainActor in
                 switch error {
@@ -181,7 +291,57 @@ public class NFCScannerController: ScannerController {
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
             return nil
         }
-        
-        return readEgkData
     }
+}
+
+func hexStringToData(_ hexString: String) -> Data? {
+    var data = Data()
+    var hex = hexString
+    
+    if hex.count % 2 != 0 {
+        hex = "0" + hex
+    }
+    
+    for i in stride(from: 0, to: hex.count, by: 2) {
+        let startIndex = hex.index(hex.startIndex, offsetBy: i)
+        let endIndex = hex.index(startIndex, offsetBy: 2)
+        let byteString = hex[startIndex..<endIndex]
+        if let num = UInt8(byteString, radix: 16) {
+            data.append(num)
+        } else {
+            return nil
+        }
+    }
+    return data
+}
+
+func encodeResponseToBase64(sw: UInt16) -> String? {
+    var swBigEndian = sw.bigEndian
+    let swData = withUnsafeBytes(of: &swBigEndian) { Data($0) }
+    let base64Encoded = swData.base64EncodedString()
+    
+    return base64Encoded
+}
+
+public func unwrapCommandApdu(apduMessage: [UInt8]) throws -> APDU.Command {
+    let apduData = Message.getAPDUData(body: apduMessage)
+    let commandApdu: APDU.Command
+    if !apduData.isEmpty {
+        let ne: Int? = (apduMessage[0] == 0x00 && apduMessage[1] == 0x88 && (apduMessage.count - 6) == Message.getAPDULength(apduData: apduMessage)) ? Int(apduMessage[apduMessage.count - 1]) : nil
+        commandApdu = try APDU.Command(cla: apduMessage[0], ins: apduMessage[1], p1: apduMessage[2], p2: apduMessage[3], data: Data(apduData), ne: ne)
+    } else if apduMessage.count == 4 {
+        commandApdu = try APDU.Command(cla: apduMessage[0], ins: apduMessage[1], p1: apduMessage[2], p2: apduMessage[3])
+    } else {
+        let ne: Int = apduMessage.count == 5 ? Message.expectedLength(apdu: apduMessage) : APDU.expectedLengthWildcardExtended
+        commandApdu = try APDU.Command(cla: apduMessage[0], ins: apduMessage[1], p1: apduMessage[2], p2: apduMessage[3], ne: ne)
+    }
+    return commandApdu
+}
+
+extension Notification.Name {
+    static let sendFirstSendAPDUCommandReceived = Notification.Name("sendFirstSendAPDUCommandReceived")
+    static let sendSecondSendAPDUCommandReceived = Notification.Name("sendSecondSendAPDUCommandReceived")
+    static let egkDataReceived = Notification.Name("egkDataReceived")
+    static let receivedFirstSendAPDUResponse = Notification.Name("receivedFirstSendAPDUResponse")
+    static let receivedSecondSendAPDUResponse = Notification.Name("receivedSecondSendAPDUResponse")
 }

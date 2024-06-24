@@ -1,5 +1,5 @@
 //
-//  CardReader.swift
+//  CardReaderManager.swift
 //  NFCApp
 //
 //  Created by Beatriz on 08/05/2024.
@@ -18,7 +18,7 @@ import CoreNFC
 public class CardReaderManager {
     
     private let nfcScannerController: NFCScannerController
-        
+    
     public init() {
         self.nfcScannerController = NFCScannerController()
     }

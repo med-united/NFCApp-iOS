@@ -1,5 +1,5 @@
 //
-//  PrescriptionRetrieveScreen.swift
+//  PrescriptionRetrieveView.swift
 //  NFCApp
 //
 //  Created by Beatriz on 31/05/2024.
@@ -8,7 +8,9 @@
 import Foundation
 import SwiftUI
 
-struct PrescriptionRetrieveScreen: View {
+struct PrescriptionRetrieveView: View {
+    @State private var navigateToPrescriptionRedeemView = false
+    
     var body: some View {
         VStack {
             Spacer().frame(height: 50)
@@ -35,6 +37,7 @@ struct PrescriptionRetrieveScreen: View {
                 .foregroundColor(.gray)
             
             Button(action: {
+                navigateToPrescriptionRedeemView = true
             }) {
                 Label("E-Rezepte anzeigen", systemImage: "eye")
                     .padding()
@@ -44,6 +47,9 @@ struct PrescriptionRetrieveScreen: View {
                     .cornerRadius(10)
             }
             .padding()
+            .navigationDestination(isPresented: $navigateToPrescriptionRedeemView) {
+                PrescriptionRedeemView()
+            }
             
             Spacer()
         }
@@ -53,7 +59,20 @@ struct PrescriptionRetrieveScreen: View {
                 LogoNavigationBarItem()
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .receivedERezeptBundlesFromAVS)) { notification in
+            if let userInfo = notification.object as? [String: Any],
+               let payload = userInfo["payload"],
+               let correlationId = userInfo["correlationId"] {
+                print("Payload: \(payload)")
+                print("Correlation ID: \(correlationId)")
+                
+            }
+        }
     }
+}
+
+extension Notification.Name {
+    static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
 }
 
 struct PrescriptionRetrieveScreen_Previews: PreviewProvider {

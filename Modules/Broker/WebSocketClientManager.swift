@@ -12,6 +12,7 @@ public class WebSocketClientManager: ObservableObject {
     @Published public var webSocketClient: WebSocketClient?
     @Published public var cardSessionId: String?
     public var cancellables = Set<AnyCancellable>()
+    private var sendAPDUMessageCount = 0
     
     public init() {
         self.webSocketClient = WebSocketClient()
@@ -49,12 +50,35 @@ public class WebSocketClientManager: ObservableObject {
             if let jsonArray = try JSONSerialization.jsonObject(with: data, options: []) as? [Any],
                jsonArray.count > 2,
                let messageDict = jsonArray[0] as? [String: Any],
-               let messageType = messageDict["type"] as? String, messageType == "sendAPDU",
-               let payload = messageDict["payload"] as? String,
+               let messageType = messageDict["type"] as? String,
                let correlationId = jsonArray[2] as? String {
                 
-                print("Received sendAPDU message with payload: \(payload) and correlationId: \(correlationId)")
-                NotificationCenter.default.post(name: .didReceiveSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                switch messageType {
+                case "sendAPDU":
+                    if let payload = messageDict["payload"] as? String {
+                        print("Received sendAPDU message with payload: \(payload) and correlationId: \(correlationId)")
+                        
+                        sendAPDUMessageCount += 1
+                        
+                        if sendAPDUMessageCount == 1 {
+                            NotificationCenter.default.post(name: .receivedFirstSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                        } else if sendAPDUMessageCount == 2 {
+                            NotificationCenter.default.post(name: .receivedSecondSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                        }
+                    }
+                    
+                case "eRezeptTokensFromAVS":
+                    print("Received eRezeptTokensFromAVS message with correlationId: \(correlationId)")
+                    
+                case "eRezeptBundlesFromAVS":
+                    print("Received eRezeptBundlesFromAVS message with correlationId: \(correlationId)")
+                    if let payload = messageDict["payload"] as? String {
+                        NotificationCenter.default.post(name: .receivedERezeptBundlesFromAVS, object: ["payload": payload, "correlationId": correlationId])
+                    }
+                    
+                default:
+                    print("Other message type: \(messageType)")
+                }
             }
         } catch {
             print("Failed to parse JSON with error: \(error)")
@@ -63,7 +87,9 @@ public class WebSocketClientManager: ObservableObject {
 }
 
 extension Notification.Name {
-    public static let didReceiveSendAPDU = Notification.Name("didReceiveSendAPDU")
+    static let receivedFirstSendAPDU = Notification.Name("receivedFirstSendAPDU")
+    static let receivedSecondSendAPDU = Notification.Name("receivedSecondSendAPDU")
+    static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
 }
 
 public class MockWebSocketClientManager: WebSocketClientManager {
