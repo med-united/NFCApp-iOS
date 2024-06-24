@@ -64,8 +64,7 @@ struct PrescriptionRetrieveView: View {
             if let userInfo = notification.object as? [String: Any],
                let base64Payload = userInfo["payload"] as? String {
                 if let decodedPayload = decodeBase64String(base64Payload) {
-                    print(decodedPayload)
-                    //prescriptions = parseXmlPrescriptions(xmlString: decodedPayload)
+                    prescriptions = parseXmlPrescriptions(xmlString: decodedPayload)
                 }
             }
         }
@@ -82,6 +81,82 @@ func decodeBase64String(_ base64String: String) -> String? {
 struct Prescription: Hashable {
     let prescriptionId: String
     let accessCode: String
+}
+
+func parseXmlPrescriptions(xmlString: String) -> [Prescription] {
+    var prescriptions: [Prescription] = []
+    var currentElement = ""
+    var prescriptionId = ""
+    var accessCode = ""
+    var isParsingIdentifier = false
+    var systemValue = ""
+    
+    class XMLParserDelegateProxy: NSObject, XMLParserDelegate {
+        var didStartElement: ((String, [String: String]) -> Void)?
+        var foundCharacters: ((String) -> Void)?
+        var didEndElement: ((String) -> Void)?
+        
+        init(
+            didStartElement: ((String, [String: String]) -> Void)? = nil,
+            foundCharacters: ((String) -> Void)? = nil,
+            didEndElement: ((String) -> Void)? = nil
+        ) {
+            self.didStartElement = didStartElement
+            self.foundCharacters = foundCharacters
+            self.didEndElement = didEndElement
+        }
+        
+        func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+            didStartElement?(elementName, attributeDict)
+        }
+        
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            foundCharacters?(string)
+        }
+        
+        func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+            didEndElement?(elementName)
+        }
+    }
+    
+    let delegate = XMLParserDelegateProxy(
+        didStartElement: { elementName, attributeDict in
+            currentElement = elementName
+            if elementName == "identifier" {
+                isParsingIdentifier = true
+                systemValue = ""
+            }
+        },
+        foundCharacters: { string in
+            if isParsingIdentifier {
+                if currentElement == "system" {
+                    systemValue = string
+                } else if currentElement == "value" {
+                    if systemValue == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId" {
+                        prescriptionId = string
+                    } else if systemValue == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_AccessCode" {
+                        accessCode = string
+                    }
+                }
+            }
+        },
+        didEndElement: { elementName in
+            if elementName == "identifier" {
+                isParsingIdentifier = false
+            } else if elementName == "entry" {
+                let prescription = Prescription(prescriptionId: prescriptionId, accessCode: accessCode)
+                prescriptions.append(prescription)
+                prescriptionId = ""
+                accessCode = ""
+            }
+        }
+    )
+    
+    let parser = XMLParser(data: xmlString.data(using: .utf8)!)
+    parser.delegate = delegate
+    parser.parse()
+    
+    return prescriptions
 }
 
 extension Notification.Name {
