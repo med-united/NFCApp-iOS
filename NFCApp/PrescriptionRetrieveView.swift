@@ -10,6 +10,7 @@ import SwiftUI
 
 struct PrescriptionRetrieveView: View {
     @State private var navigateToPrescriptionRedeemView = false
+    @State private var prescriptions: [Prescription] = []
     
     var body: some View {
         VStack {
@@ -47,9 +48,9 @@ struct PrescriptionRetrieveView: View {
                     .cornerRadius(10)
             }
             .padding()
-            .navigationDestination(isPresented: $navigateToPrescriptionRedeemView) {
-                PrescriptionRedeemView()
-            }
+            /*.navigationDestination(isPresented: $navigateToPrescriptionRedeemView) {
+                PrescriptionRedeemView(prescriptions: prescriptions)
+            }*/
             
             Spacer()
         }
@@ -61,22 +62,34 @@ struct PrescriptionRetrieveView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .receivedERezeptBundlesFromAVS)) { notification in
             if let userInfo = notification.object as? [String: Any],
-               let payload = userInfo["payload"],
-               let correlationId = userInfo["correlationId"] {
-                print("Payload: \(payload)")
-                print("Correlation ID: \(correlationId)")
-                
+               let base64Payload = userInfo["payload"] as? String {
+                if let decodedPayload = decodeBase64String(base64Payload) {
+                    print(decodedPayload)
+                    //prescriptions = parseXmlPrescriptions(xmlString: decodedPayload)
+                }
             }
         }
     }
+}
+
+func decodeBase64String(_ base64String: String) -> String? {
+    if let data = Data(base64Encoded: base64String) {
+        return String(data: data, encoding: .utf8)
+    }
+    return nil
+}
+
+struct Prescription: Hashable {
+    let prescriptionId: String
+    let accessCode: String
 }
 
 extension Notification.Name {
     static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
 }
 
-struct PrescriptionRetrieveScreen_Previews: PreviewProvider {
+struct PrescriptionRetrieveView_Previews: PreviewProvider {
     static var previews: some View {
-        PrescriptionRetrieveScreen()
+        PrescriptionRetrieveView()
     }
 }
