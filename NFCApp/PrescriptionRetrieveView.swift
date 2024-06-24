@@ -48,9 +48,9 @@ struct PrescriptionRetrieveView: View {
                     .cornerRadius(10)
             }
             .padding()
-            /*.navigationDestination(isPresented: $navigateToPrescriptionRedeemView) {
+            .navigationDestination(isPresented: $navigateToPrescriptionRedeemView) {
                 PrescriptionRedeemView(prescriptions: prescriptions)
-            }*/
+            }
             
             Spacer()
         }
