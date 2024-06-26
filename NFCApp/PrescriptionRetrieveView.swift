@@ -60,11 +60,27 @@ struct PrescriptionRetrieveView: View {
                 LogoNavigationBarItem()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .receivedERezeptBundlesFromAVS)) { notification in
-            if let userInfo = notification.object as? [String: Any],
-               let base64Payload = userInfo["payload"] as? String {
-                if let decodedPayload = decodeBase64String(base64Payload) {
-                    prescriptions = parseXmlPrescriptions(xmlString: decodedPayload)
+        .onReceive(NotificationCenter.default.publisher(for: .receivedERezeptTokensFromAVS)) { notification in
+            if let objectReceived = notification.object as? [String: Any],
+               let base64Payload = objectReceived["payload"] as? String {
+                
+                if let data = Data(base64Encoded: base64Payload),
+                   let jsonString = String(data: data, encoding: .utf8),
+                   let jsonData = jsonString.data(using: .utf8) {
+                    do {
+                        if let jsonObject = try JSONSerialization.jsonObject(with: jsonData, options: []) as? [String: Any],
+                           let tokens = jsonObject["tokens"] as? String {
+                            print("Tokens content: \(tokens)")
+                            prescriptions = parseXmlPrescriptions(xmlString: tokens)
+                            
+                        } else {
+                            print("Failed to extract tokens")
+                        }
+                    } catch {
+                        print("Error parsing JSON: \(error)")
+                    }
+                } else {
+                    print("Failed to convert jsonString to Data")
                 }
             }
         }
@@ -122,32 +138,37 @@ func parseXmlPrescriptions(xmlString: String) -> [Prescription] {
     let delegate = XMLParserDelegateProxy(
         didStartElement: { elementName, attributeDict in
             currentElement = elementName
+            
             if elementName == "identifier" {
                 isParsingIdentifier = true
                 systemValue = ""
             }
-        },
-        foundCharacters: { string in
+            
             if isParsingIdentifier {
-                if currentElement == "system" {
-                    systemValue = string
-                } else if currentElement == "value" {
+                if elementName == "system" {
+                    systemValue = attributeDict["value"] ?? ""
+                } else if elementName == "value" {
                     if systemValue == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId" {
-                        prescriptionId = string
+                        prescriptionId = attributeDict["value"] ?? ""
                     } else if systemValue == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_AccessCode" {
-                        accessCode = string
+                        accessCode = attributeDict["value"] ?? ""
                     }
                 }
             }
+        },
+        foundCharacters: { string in
+            // no need to capture found characters as we're working with attributes
         },
         didEndElement: { elementName in
             if elementName == "identifier" {
                 isParsingIdentifier = false
             } else if elementName == "entry" {
-                let prescription = Prescription(prescriptionId: prescriptionId, accessCode: accessCode)
-                prescriptions.append(prescription)
-                prescriptionId = ""
-                accessCode = ""
+                if !prescriptionId.isEmpty && !accessCode.isEmpty {
+                    let prescription = Prescription(prescriptionId: prescriptionId, accessCode: accessCode)
+                    prescriptions.append(prescription)
+                    prescriptionId = ""
+                    accessCode = ""
+                }
             }
         }
     )
@@ -160,7 +181,7 @@ func parseXmlPrescriptions(xmlString: String) -> [Prescription] {
 }
 
 extension Notification.Name {
-    static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
+    static let receivedERezeptTokensFromAVS = Notification.Name("receivedERezeptTokensFromAVS")
 }
 
 struct PrescriptionRetrieveView_Previews: PreviewProvider {

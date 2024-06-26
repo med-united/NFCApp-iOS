@@ -69,6 +69,9 @@ public class WebSocketClientManager: ObservableObject {
                     
                 case "eRezeptTokensFromAVS":
                     print("Received eRezeptTokensFromAVS message with correlationId: \(correlationId)")
+                    if let payload = messageDict["payload"] as? String {
+                        NotificationCenter.default.post(name: .receivedERezeptTokensFromAVS, object: ["payload": payload, "correlationId": correlationId])
+                    }
                     
                 case "eRezeptBundlesFromAVS":
                     print("Received eRezeptBundlesFromAVS message with correlationId: \(correlationId)")
@@ -89,6 +92,7 @@ public class WebSocketClientManager: ObservableObject {
 extension Notification.Name {
     static let receivedFirstSendAPDU = Notification.Name("receivedFirstSendAPDU")
     static let receivedSecondSendAPDU = Notification.Name("receivedSecondSendAPDU")
+    static let receivedERezeptTokensFromAVS = Notification.Name("receivedERezeptTokensFromAVS")
     static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
 }
 

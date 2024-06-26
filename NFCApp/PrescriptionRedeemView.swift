@@ -15,11 +15,18 @@ struct PrescriptionRedeemView: View {
     var body: some View {
         VStack {
             List(prescriptions, id: \.self, selection: $selectedItem) { prescription in
-                NavigationLink(destination: PrescriptionDetailView(item: prescription.prescriptionId)) {
-                    Text(prescription.prescriptionId)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.gray.opacity(0.2))
+                NavigationLink(destination: PrescriptionDetailView(
+                    prescriptionId: prescription.prescriptionId,
+                    accessCode: prescription.accessCode)
+                ) {
+                    VStack(alignment: .leading) {
+                        Text(prescription.prescriptionId)
+                            .font(.headline)
+                            .padding(.bottom, 2)
+                        Text(prescription.accessCode)
+                            .font(.subheadline)
+                            .foregroundColor(.gray)
+                    }
                 }
                 .tag(prescription)
             }
@@ -35,13 +42,22 @@ struct PrescriptionRedeemView: View {
 }
 
 struct PrescriptionDetailView: View {
-    let item: String
+    let prescriptionId: String
+    let accessCode: String
     
     var body: some View {
         VStack {
-            Text("Details for \(item)")
+            Text("Details for Prescription")
                 .font(.largeTitle)
                 .padding()
+            
+            Text("Prescription ID: \(prescriptionId)")
+                .font(.headline)
+                .padding(.top)
+            
+            Text("Access Code: \(accessCode)")
+                .font(.subheadline)
+                .padding(.top)
             
             Spacer()
         }
@@ -57,7 +73,8 @@ struct PrescriptionDetailView: View {
 struct PrescriptionRedeemView_Previews: PreviewProvider {
     static var previews: some View {
         PrescriptionRedeemView(prescriptions: [
-            Prescription(prescriptionId: "160.000.226.360.054.17", accessCode: "88d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5fed")
+            Prescription(prescriptionId: "160.000.226.360.054.17", accessCode: "88d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5fed"),
+            Prescription(prescriptionId: "160.000.226.360.054.18", accessCode: "98d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5ffg")
         ])
     }
 }
