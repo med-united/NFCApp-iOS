@@ -11,6 +11,7 @@ import SwiftUI
 struct PrescriptionRetrieveView: View {
     @State private var navigateToPrescriptionRedeemView = false
     @State private var prescriptions: [Prescription] = []
+    @State private var bundles: [Bundle] = []
     
     var body: some View {
         VStack {
@@ -49,7 +50,7 @@ struct PrescriptionRetrieveView: View {
             }
             .padding()
             .navigationDestination(isPresented: $navigateToPrescriptionRedeemView) {
-                PrescriptionRedeemView(prescriptions: prescriptions)
+                PrescriptionRedeemView(prescriptions: prescriptions, bundles: bundles)
             }
             
             Spacer()
@@ -84,7 +85,120 @@ struct PrescriptionRetrieveView: View {
                 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .receivedERezeptBundlesFromAVS)) { notification in
+            if let objectReceived = notification.object as? [String: Any],
+               let base64Payload = objectReceived["payload"] as? String {
+                
+                if let data = Data(base64Encoded: base64Payload),
+                   let jsonString = String(data: data, encoding: .utf8),
+                   let jsonData = jsonString.data(using: .utf8) {
+                    do {
+                        if let jsonObject = try JSONSerialization.jsonObject(with: jsonData, options: []) as? [String: Any],
+                           let bundlesArray = jsonObject["bundles"] as? [String] {
+                            
+                            for bundleString in bundlesArray {
+                                
+                                if let bundle = parseXmlBundle(xmlString: bundleString) {
+                                    bundles.append(bundle)
+                                    
+                                    print("Medication Name: \(bundle.medicationName ?? "")")
+                                    print("PZN: \(bundle.medicationCode ?? "")")
+                                    print("Prescription ID: \(bundle.prescriptionId ?? "")")
+                                    print("---")
+                                } else {
+                                    print("Error parsing XML bundle: \(bundleString)")
+                                }
+                            }
+                            
+                        } else {
+                            print("Failed to extract bundles")
+                        }
+                    } catch {
+                        print("Error parsing JSON: \(error)")
+                    }
+                } else {
+                    print("Failed to convert jsonString to Data")
+                }
+            }
+        }
     }
+}
+
+struct Bundle: Hashable {
+    var medicationName: String?
+    var medicationCode: String?
+    var prescriptionId: String?
+}
+
+class BundleParser: NSObject, XMLParserDelegate {
+    var foundMedicationName: String?
+    var foundMedicationCode: String?
+    var foundPrescriptionId: String?
+    var currentElement = ""
+    var isCorrectCodeSystem = false
+    var isCorrectIdentifierSystem = false
+    
+    func parseXmlBundle(xmlString: String) -> Bundle? {
+        let data = xmlString.data(using: .utf8)!
+        let parser = XMLParser(data: data)
+        parser.delegate = self
+        if parser.parse() {
+            return Bundle(medicationName: foundMedicationName, medicationCode: foundMedicationCode, prescriptionId: foundPrescriptionId)
+        }
+        return nil
+    }
+    
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+        currentElement = elementName
+        if elementName == "coding" {
+            isCorrectCodeSystem = false
+        }
+        if elementName == "identifier" {
+            isCorrectIdentifierSystem = false
+        }
+        
+        if elementName == "system" && attributeDict["value"] == "http://fhir.de/CodeSystem/ifa/pzn" {
+            isCorrectCodeSystem = true
+        }
+        
+        if elementName == "system" && attributeDict["value"] == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId" {
+            isCorrectIdentifierSystem = true
+        }
+        
+        if isCorrectCodeSystem {
+            if elementName == "code" {
+                foundMedicationCode = attributeDict["value"]
+            }
+            if elementName == "text" {
+                foundMedicationName = attributeDict["value"]
+            }
+        }
+        
+        if isCorrectIdentifierSystem {
+            if elementName == "value" {
+                foundPrescriptionId = attributeDict["value"]
+            }
+        }
+    }
+    
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if currentElement == "text" && isCorrectCodeSystem {
+            foundMedicationName = string
+        }
+    }
+    
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        currentElement = ""
+    }
+    
+    func parser(_ parser: XMLParser, parseErrorOccurred parseError: Error) {
+        print("XML Parse error: \(parseError.localizedDescription)")
+    }
+}
+
+func parseXmlBundle(xmlString: String) -> Bundle? {
+    let parser = BundleParser()
+    return parser.parseXmlBundle(xmlString: xmlString)
 }
 
 func decodeBase64String(_ base64String: String) -> String? {
@@ -182,6 +296,7 @@ func parseXmlPrescriptions(xmlString: String) -> [Prescription] {
 
 extension Notification.Name {
     static let receivedERezeptTokensFromAVS = Notification.Name("receivedERezeptTokensFromAVS")
+    static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
 }
 
 struct PrescriptionRetrieveView_Previews: PreviewProvider {
