@@ -31,8 +31,28 @@ targets:
     info:
       path: NFCApp/Info.plist
       properties:
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        NFCReaderUsageDescription: Allows you to identify and authenticate yourself by using your health insurance card
+        com.apple.developer.nfc.readersession.iso7816.select-identifiers:
+          - D2760001448000
+          - D27600014601
+          - D27600014606
+          - D27600000102
+          - A000000167455349474E
+          - D27600006601
+          - D27600014602
+          - E828BD080FA000000167455349474E
+          - E828BD080FD27600006601
+          - D27600014603
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UILaunchStoryboardName: Launch Screen
+        UILaunchStoryboardName: Launch Screen.storyboard
     dependencies:
       - package: Starscream
       - package: OpenHealthCardKit
@@ -46,9 +66,13 @@ targets:
       - package: DataKit
       - target: DataModels
       - target: Broker
-      - target: Activities
       - target: Egk
-
+      - target: DataParsing
+    capabilities:
+      - NFC: true
+    entitlements:
+      path: NFCApp/NFCApp.entitlements
+    
   NFCAppTests:
     type: bundle.unit-test
     platform: iOS
@@ -56,6 +80,27 @@ targets:
       - path: NFCAppTests
     info:
       path: NFCAppTests/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        NFCReaderUsageDescription: Allows you to identify and authenticate yourself by using your health insurance card
+        com.apple.developer.nfc.readersession.iso7816.select-identifiers:
+          - D2760001448000
+          - D27600014601
+          - D27600014606
+          - D27600000102
+          - A000000167455349474E
+          - D27600006601
+          - D27600014602
+          - E828BD080FA000000167455349474E
+          - E828BD080FD27600006601
+          - D27600014603
     dependencies:
       - target: NFCApp
       - package: Starscream
@@ -70,8 +115,8 @@ targets:
       - package: DataKit
       - target: DataModels
       - target: Broker
-      - target: Activities
       - target: Egk
+      - target: DataParsing
 
   Broker:
     templates:
@@ -81,14 +126,14 @@ targets:
       - package: Starscream
       - package: GemCommonsKit
       - package: DataKit
+    info:
+      path: Modules/Broker/Info.plist
 
   DataModels:
     templates:
       - Framework
-      
-  Activities:
-    templates:
-      - Framework
+    info:
+      path: Modules/DataModels/Info.plist
       
   Egk:
     templates:
@@ -103,6 +148,35 @@ targets:
         product: NFCCardReaderProvider
       - package: GemCommonsKit
       - package: DataKit
+    info:
+      path: Modules/Egk/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: FMWK
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        NFCReaderUsageDescription: Allows you to identify and authenticate yourself by using your health insurance card
+        com.apple.developer.nfc.readersession.iso7816.select-identifiers:
+          - D2760001448000
+          - D27600014601
+          - D27600014606
+          - D27600000102
+          - A000000167455349474E
+          - D27600006601
+          - D27600014602
+          - E828BD080FA000000167455349474E
+          - E828BD080FD27600006601
+          - D27600014603
+      
+  DataParsing:
+    templates:
+      - Framework
+    info:
+      path: Modules/DataParsing/Info.plist
     
 schemes:
   NFCApp:
