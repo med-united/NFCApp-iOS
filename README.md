@@ -107,7 +107,7 @@ Additional targets within the project include:
 
 **App &rarr; Cardlink**
 
-Structure:
+#### Structure
 
 ```
 [
@@ -119,7 +119,7 @@ Structure:
 ]
 ```
 
-Example message:
+#### Example message
 
 ```
 [
@@ -131,7 +131,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -148,7 +148,7 @@ Decoded base64 payload:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -161,7 +161,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -175,7 +175,7 @@ Decoded base64 payload:
 
 **App &rarr; Cardlink**
 
-Structure:
+#### Structure
 
 ```
 [
@@ -187,7 +187,7 @@ Structure:
 ]
 ```
 
-Example message:
+#### Example message
 
 ```
 [
@@ -199,7 +199,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -213,7 +213,7 @@ Decoded base64 payload:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -224,7 +224,7 @@ Example message:
     "89E3133D-6B3C-4705-979A-50E091D8B046",null]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {"result":"SUCCESS"}
@@ -236,7 +236,7 @@ Decoded base64 payload:
 
 **App &rarr; Cardlink**
 
-Structure:
+#### Structure
 
 ```
 [
@@ -249,7 +249,7 @@ Structure:
 ]
 ```
 
-Example message:
+#### Example message
 
 ```
 [
@@ -262,7 +262,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -284,7 +284,7 @@ Decoded base64 payload:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -303,7 +303,7 @@ Example message:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -316,7 +316,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -331,7 +331,7 @@ Decoded base64 payload:
 
 **App &rarr; Cardlink**
 
-Structure:
+#### Structure
 
 ```
 [
@@ -344,7 +344,7 @@ Structure:
 ]
 ```
 
-Example message:
+#### Example message
 
 ```
 [
@@ -357,7 +357,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -371,7 +371,7 @@ Decoded base64 payload:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -383,7 +383,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -398,7 +398,7 @@ Decoded base64 payload:
 
 **App &rarr; Cardlink**
 
-Structure:
+#### Structure
 
 ```
 [
@@ -411,7 +411,7 @@ Structure:
 ]
 ```
 
-Example message:
+#### Example message
 
 ```
 [
@@ -424,7 +424,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -438,7 +438,7 @@ Decoded base64 payload:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -451,7 +451,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
@@ -640,7 +640,7 @@ Decoded base64 payload:
 
 **Cardlink &rarr; App**
 
-Example message:
+#### Example message
 
 ```
 [
@@ -653,7 +653,7 @@ Example message:
 ]
 ```
 
-Decoded base64 payload:
+#### Decoded base64 payload
 
 ```
 {
