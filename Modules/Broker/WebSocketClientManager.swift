@@ -10,12 +10,14 @@ import Foundation
 
 public class WebSocketClientManager: ObservableObject {
     @Published public var webSocketClient: WebSocketClient?
+    @Published public var isConnected = false
     @Published public var cardSessionId: String?
     public var cancellables = Set<AnyCancellable>()
     private var sendAPDUMessageCount = 0
     
     public init() {
         self.webSocketClient = WebSocketClient()
+        subscribeToConnectionStatus()
         subscribeToWebSocketMessages()
     }
     
@@ -30,6 +32,14 @@ public class WebSocketClientManager: ObservableObject {
     public func send(_ message: String, onSuccess: @escaping () -> Void) {
         webSocketClient?.socket.write(string: message)
         onSuccess()
+    }
+    
+    private func subscribeToConnectionStatus() {
+        webSocketClient?.connectionStatusPublisher
+            .sink { [weak self] isConnected in
+                self?.isConnected = isConnected
+            }
+            .store(in: &cancellables)
     }
     
     private func subscribeToWebSocketMessages() {

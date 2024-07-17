@@ -14,6 +14,7 @@ public class WebSocketClient: WebSocketDelegate {
     var socket: WebSocket!
     var isConnected = false
     
+    public let connectionStatusPublisher = PassthroughSubject<Bool, Never>()
     public let messagePublisher = PassthroughSubject<String, Never>()
     
     public init() {}
@@ -32,9 +33,11 @@ public class WebSocketClient: WebSocketDelegate {
         switch event {
         case .connected(let headers):
             isConnected = true
+            connectionStatusPublisher.send(isConnected)
             print("-- Websocket is connected: \(headers)")
         case .disconnected(let reason, let code):
             isConnected = false
+            connectionStatusPublisher.send(isConnected)
             print("-- Websocket is disconnected: \(reason) with code: \(code)")
         case .text(let string):
             print("-- Received text: \(string)")
@@ -54,11 +57,14 @@ public class WebSocketClient: WebSocketDelegate {
             print("-- Reconnect suggested")
             break
         case .cancelled:
+            isConnected = false
+            connectionStatusPublisher.send(isConnected)
             print("-- Cancelled")
             isConnected = false
         case .error(let error):
-            print("-- Error")
             isConnected = false
+            connectionStatusPublisher.send(isConnected)
+            print("-- Error")
             handleError(error)
         case .peerClosed:
             print("-- Peer closed")
