@@ -13,9 +13,9 @@
     - [registerEGK](#registeregk)
     - [ready](#ready)
     - [1<sup>st</sup> sendAPDU](#1st-sendapdu)
-    - [sendAPDUResponse](#sendapduresponse)
-    - [sendAPDU](#sendapdu)
-    - [sendAPDUResponse](#sendapduresponse)
+    - [1<sup>st</sup> sendAPDUResponse](#1st-sendapduresponse)
+    - [2<sup>nd</sup> sendAPDU](#2nd-sendapdu)
+    - [2<sup>nd</sup> sendAPDUResponse](#2nd-sendapduresponse)
     - [eRezeptTokensFromAVS](#erezepttokensfromavs)
     - [eRezeptBundlesFromAVS](#erezeptbundlesfromavs)
 
@@ -329,7 +329,7 @@ Additional targets within the project include:
 
 ---
 
-### sendAPDUResponse
+### 1<sup>st</sup> sendAPDUResponse
 
 **App &rarr; Cardlink**
 
@@ -369,7 +369,7 @@ Additional targets within the project include:
 
 ---
 
-### sendAPDU
+### 2<sup>nd</sup> sendAPDU
 
 **Cardlink &rarr; App**
 
@@ -397,7 +397,7 @@ Additional targets within the project include:
 
 ---
 
-### sendAPDUResponse
+### 2<sup>nd</sup> sendAPDUResponse
 
 **App &rarr; Cardlink**
 
