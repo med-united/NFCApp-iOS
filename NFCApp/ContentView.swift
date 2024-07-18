@@ -9,7 +9,7 @@ struct ContentView: View {
     @StateObject private var webSocketClientManager = WebSocketClientManager()
     
     @State private var navigateToPhoneVerificationView = false
-    @State private var showSuccessMessage = false
+    @State private var showSuccessMessage: Bool? = nil
     
     var body: some View {
         NavigationStack {
@@ -29,13 +29,23 @@ struct ContentView: View {
                 
                 Spacer().frame(height: 20)
                 
-                if showSuccessMessage {
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                        Text("Erfolgreich mit Cardlink verbunden")
-                            .font(.subheadline)
-                            .foregroundColor(.green)
+                if let showSuccessMessage = showSuccessMessage {
+                    if showSuccessMessage {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                            Text("Erfolgreich mit Cardlink verbunden")
+                                .font(.subheadline)
+                                .foregroundColor(.green)
+                        }
+                    } else {
+                        HStack {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(.red)
+                            Text("Nicht mit Cardlink verbunden")
+                                .font(.subheadline)
+                                .foregroundColor(.red)
+                        }
                     }
                 }
                 
@@ -52,14 +62,27 @@ struct ContentView: View {
                     .foregroundColor(.gray)
                 
                 Button(action: {
-                    navigateToPhoneVerificationView = true
+                    if showSuccessMessage == true {
+                        navigateToPhoneVerificationView = true
+                    } else {
+                        isShowingPopup = true
+                    }
                 }) {
-                    Label("Telefonnummer verifizieren", systemImage: "phone.badge.plus")
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .foregroundColor(.white)
-                        .background(Color.accentColor)
-                        .cornerRadius(10)
+                    if showSuccessMessage == true {
+                        Label("Telefonnummer verifizieren", systemImage: "phone.badge.plus")
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                            .foregroundColor(.white)
+                            .background(Color.accentColor)
+                            .cornerRadius(10)
+                    } else {
+                        Label("Wählen Sie Ihre Verbindung zu Cardlink", systemImage: "square.and.arrow.down")
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                            .foregroundColor(.white)
+                            .background(Color.accentColor)
+                            .cornerRadius(10)
+                    }
                 }
                 .padding()
                 
@@ -71,7 +94,11 @@ struct ContentView: View {
                     LogoNavigationBarItem()
                 }
             }
-            .sheet(isPresented: $isShowingPopup) {
+            .sheet(isPresented: $isShowingPopup, onDismiss: {
+                if webSocketClientManager.isConnected == false {
+                    showSuccessMessage = false
+                }
+            }) {
                 PopupView(longStrings: BrokerOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
                     self.brokerUrl = url
                     self.webSocketClientManager.connect(to: url)
@@ -101,6 +128,7 @@ struct PopupView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager
     
     @State private var showAlert = false
+    @State private var blink = false
     
     var body: some View {
         VStack {
@@ -112,12 +140,19 @@ struct PopupView: View {
                 HStack {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.red)
+                        .opacity(blink ? 1 : 0)
                     Text("Versuchen Sie eine andere Option")
                         .font(.subheadline)
                         .foregroundColor(.red)
+                        .opacity(blink ? 1 : 0)
+                }
+                .onAppear {
+                    blink = false
+                    withAnimation(Animation.easeInOut(duration: 0.5).repeatCount(1, autoreverses: true)) {
+                        blink.toggle()
+                    }
                 }
             }
-            
             
             List(0..<longStrings.count, id: \.self) { index in
                 Button(action: {
@@ -128,8 +163,13 @@ struct PopupView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                         if webSocketClientManager.isConnected {
                             onSelect(selectedUrl)
+                            showAlert = false
                         } else {
                             showAlert = true
+                            blink = false
+                            withAnimation(Animation.easeInOut(duration: 0.5).repeatCount(1, autoreverses: true)) {
+                                blink.toggle()
+                            }
                         }
                     }
                 }) {
