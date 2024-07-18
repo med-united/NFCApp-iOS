@@ -12,7 +12,7 @@
     - [confirmSMSCodeResponse](#confirmsmscoderesponse)
     - [registerEGK](#registeregk)
     - [ready](#ready)
-    - [sendAPDU](#1<sup>st</sup>sendapdu)
+    - [1<sup>st</sup> sendAPDU](#1<sup>st</sup>-sendapdu)
     - [sendAPDUResponse](#sendapduresponse)
     - [sendAPDU](#sendapdu)
     - [sendAPDUResponse](#sendapduresponse)
