@@ -12,7 +12,7 @@
     - [confirmSMSCodeResponse](#confirmsmscoderesponse)
     - [registerEGK](#registeregk)
     - [ready](#ready)
-    - [sendAPDU](#sendapdu)
+    - [sendAPDU](#1<sup>st</sup>sendapdu)
     - [sendAPDUResponse](#sendapduresponse)
     - [sendAPDU](#sendapdu)
     - [sendAPDUResponse](#sendapduresponse)
@@ -221,13 +221,15 @@ Additional targets within the project include:
         "type": "confirmSMSCodeResponse",
         "payload": "eyJyZXN1bHQiOiJTVUNDRVNTIn0="
     },
-    "89E3133D-6B3C-4705-979A-50E091D8B046",null]
+    "89E3133D-6B3C-4705-979A-50E091D8B046",
+    null
+]
 ```
 
 #### Decoded base64 payload
 
 ```
-{"result":"SUCCESS"}
+{"result": "SUCCESS"}
 ```
 
 ---
@@ -299,7 +301,7 @@ Additional targets within the project include:
 
 ---
 
-### sendAPDU
+### 1<sup>st</sup> sendAPDU
 
 **Cardlink &rarr; App**
 
@@ -379,7 +381,8 @@ Additional targets within the project include:
         "type": "sendAPDU",
         "payload": "eyJjYXJkU2Vzc2lvbklkIjoiODlFMzEzM0QtNkIzQy00NzA1LTk3OUEtNTBFMDkxRDhCMDQ2IiwiYXBkdSI6IkFJZ0FBQmlBSjJpQktWVldNVmhBS2NGY0FvbTFCclJsb0IvU0ltd0EifQ=="
     },
-    "89E3133D-6B3C-4705-979A-50E091D8B046","6827790e-51fb-44c6-831d-9c14c53eedd3"
+    "89E3133D-6B3C-4705-979A-50E091D8B046",
+    "6827790e-51fb-44c6-831d-9c14c53eedd3"
 ]
 ```
 
