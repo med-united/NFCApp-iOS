@@ -132,7 +132,7 @@ struct PopupView: View {
     
     var body: some View {
         VStack {
-            Text("Wählen Sie einen Broker:")
+            Text("Wählen Sie die zu verwendende Cardlink WebSocket-Verbindung:")
                 .font(.headline)
                 .padding()
             
