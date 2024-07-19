@@ -16,6 +16,8 @@ struct PhoneVerificationView: View {
     @State private var verificationCode: String = ""
     @State private var isShowingVerificationCodeInput = false
     @State private var isVerified = false
+    @State private var showAlert = false
+    @State private var alertMessage = ""
     
     var body: some View {
         VStack {
@@ -55,8 +57,13 @@ struct PhoneVerificationView: View {
             Spacer().frame(height: 20)
             
             Button(action: {
-                sendRequestSMSCodeMessage()
-                isShowingVerificationCodeInput.toggle()
+                if phoneNumber.isEmpty {
+                    alertMessage = "Bitte geben Sie Ihre Telefonnummer in das Feld ein, um mit dem Verifizierungsprozess fortzufahren."
+                    showAlert = true
+                } else {
+                    sendRequestSMSCodeMessage()
+                    isShowingVerificationCodeInput.toggle()
+                }
             }) {
                 Text("Weiter")
                     .font(.headline)
@@ -76,13 +83,18 @@ struct PhoneVerificationView: View {
             }
         }
         .sheet(isPresented: $isShowingVerificationCodeInput) {
-            VerificationCodeInputView(verificationCode: $verificationCode, isShowingVerificationCodeInput: $isShowingVerificationCodeInput) {
-                verifySMSCode($0)
-            }
+            VerificationCodeInputView(verificationCode: $verificationCode, isShowingVerificationCodeInput: $isShowingVerificationCodeInput, isVerified: $isVerified) { verifySMSCode($0) }
         }
         .navigationDestination(isPresented: $isVerified) {
             InsertCanNumberView()
                 .environmentObject(webSocketClientManager)
+        }
+        .alert(isPresented: $showAlert) {
+            Alert(
+                title: Text("Fehler"),
+                message: Text(alertMessage),
+                dismissButton: .default(Text("OK"))
+            )
         }
     }
     
@@ -146,9 +158,7 @@ struct PhoneVerificationView: View {
             webSocketClientManager.send(confirmSMSCodeMessage) {
                 print("SUCCESSFULLY SENT CONFIRMSMSCODE MESSAGE")
             }
-            print("SMS code verified.")
-            isVerified = true
-            isShowingVerificationCodeInput = false
+            
         } catch {
             print("Failed to serialize JSON: \(error)")
         }
@@ -158,15 +168,19 @@ struct PhoneVerificationView: View {
 struct VerificationCodeInputView: View {
     @Binding var verificationCode: String
     @Binding var isShowingVerificationCodeInput: Bool
+    @Binding var isVerified: Bool
     var onSubmit: (String) -> Void
+    
+    @State private var showAlert = false
+    @State private var alertMessage = ""
     
     var body: some View {
         VStack {
-            Text("Enter Verification Code")
+            Text("Eine SMS mit einem 6-stelligen Code wurde an die von Ihnen eingegebene Nummer gesendet. Bitte geben Sie diesen Code oben ein und drücken auf Ok.")
                 .font(.headline)
                 .padding(.bottom, 10)
             
-            TextField("Verification Code", text: $verificationCode)
+            TextField("Bestätigungscode", text: $verificationCode)
                 .multilineTextAlignment(.center)
                 .keyboardType(.numberPad)
                 .padding()
@@ -174,7 +188,7 @@ struct VerificationCodeInputView: View {
                 .cornerRadius(10)
                 .padding(.horizontal)
             
-            Button("Bestätigen") {
+            Button("OK") {
                 print("Verification code submitted: \(verificationCode)")
                 onSubmit(verificationCode)
             }
@@ -187,7 +201,37 @@ struct VerificationCodeInputView: View {
             Spacer()
         }
         .padding()
+        .onReceive(NotificationCenter.default.publisher(for: .confirmSMSCodeResponse)) { notification in
+            if let info = notification.object as? [String: String],
+               let payload = info["payload"] {
+                
+                if let data = Data(base64Encoded: payload),
+                   let payloadString = String(data: data, encoding: .utf8) {
+                    if let payloadJson = try? JSONSerialization.jsonObject(with: Data(payloadString.utf8), options: []) as? [String: Any],
+                       let verificationResult = payloadJson["result"] as? String {
+                        if verificationResult == "SUCCESS" {
+                            isVerified = true
+                            isShowingVerificationCodeInput = false
+                        } else if verificationResult == "FAILURE" {
+                            alertMessage = "Der von Ihnen eingegebene Bestätigungscode ist falsch. Bitte versuche es erneut."
+                            showAlert = true
+                        }
+                    }
+                }
+            }
+        }
+        .alert(isPresented: $showAlert) {
+            Alert(
+                title: Text("Fehler"),
+                message: Text(alertMessage),
+                dismissButton: .default(Text("OK"))
+            )
+        }
     }
+}
+
+extension Notification.Name {
+    static let confirmSMSCodeResponse = Notification.Name("confirmSMSCodeResponse")
 }
 
 struct PhoneVerificationView_Previews: PreviewProvider {

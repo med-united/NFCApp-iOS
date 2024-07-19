@@ -51,6 +51,7 @@ public class WebSocketClientManager: ObservableObject {
     }
     
     private func handleWebSocketMessage(_ message: String) {
+        print("Handling WebSocket message: \(message)")
         guard let data = message.data(using: .utf8) else {
             print("Failed to convert message to data.")
             return
@@ -61,9 +62,22 @@ public class WebSocketClientManager: ObservableObject {
                jsonArray.count > 2,
                let messageDict = jsonArray[0] as? [String: Any],
                let messageType = messageDict["type"] as? String,
-               let correlationId = jsonArray[2] as? String {
+               let correlationId: String? = {
+                if jsonArray[2] is NSNull {
+                    return ""
+                } else {
+                    return jsonArray[2] as? String
+                }
+            }() {
                 
                 switch messageType {
+                    
+                case "confirmSMSCodeResponse":
+                    if let payload = messageDict["payload"] as? String {
+                        print("Received confirmSMSCodeResponse message with payload: \(payload)")
+                        NotificationCenter.default.post(name: .confirmSMSCodeResponse, object: ["payload": payload])
+                    }
+                    
                 case "sendAPDU":
                     if let payload = messageDict["payload"] as? String {
                         print("Received sendAPDU message with payload: \(payload) and correlationId: \(correlationId)")
@@ -100,6 +114,7 @@ public class WebSocketClientManager: ObservableObject {
 }
 
 extension Notification.Name {
+    static let confirmSMSCodeResponse = Notification.Name("confirmSMSCodeResponse")
     static let receivedFirstSendAPDU = Notification.Name("receivedFirstSendAPDU")
     static let receivedSecondSendAPDU = Notification.Name("receivedSecondSendAPDU")
     static let receivedERezeptTokensFromAVS = Notification.Name("receivedERezeptTokensFromAVS")
