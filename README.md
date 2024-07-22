@@ -78,13 +78,13 @@ The project relies on the following packages and frameworks:
 
 Additional targets within the project include:
 
-+ Broker
-
 + DataModels
 
 + DataParsing
 
 + Egk
+
++ WebSocket
 
 ## Execution flow
 
