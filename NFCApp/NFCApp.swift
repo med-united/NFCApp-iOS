@@ -1,6 +1,6 @@
 //
 //  NFCApp_iOSApp.swift
-//  NFCApp-iOS
+//  NFCApp
 //
 //  Created by Beatriz Correia on 18/04/2024.
 //
@@ -26,7 +26,7 @@ struct NFCAppApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            StartView()
         }
         .modelContainer(sharedModelContainer)
     }

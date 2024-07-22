@@ -1,8 +1,15 @@
+//
+//  StartView.swift
+//  NFCApp
+//
+//  Created by Beatriz Correia on 18/04/2024.
+//
+
 import SwiftUI
 import Combine
 import WebSocket
 
-struct ContentView: View {
+struct StartView: View {
     @State private var isShowingPopup = true
     @State private var selectedStringIndex = 0
     @State private var webSocketUrl = ""
@@ -182,8 +189,8 @@ struct PopupView: View {
     }
 }
 
-struct ContentView_Previews: PreviewProvider {
+struct StartView_Previews: PreviewProvider {
     static var previews: some View {
-        ContentView().environmentObject(MockWebSocketClientManager())
+        StartView().environmentObject(MockWebSocketClientManager())
     }
 }
