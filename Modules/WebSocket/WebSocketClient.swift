@@ -1,6 +1,6 @@
 //
 //  WebSocketClient.swift
-//  Broker
+//  WebSocket
 //
 //  Created by Beatriz Correia on 26/04/2024.
 //
@@ -19,8 +19,8 @@ public class WebSocketClient: WebSocketDelegate {
     
     public init() {}
     
-    public func connect(to brokerUrl: String) {
-        var request = URLRequest(url: URL(string: brokerUrl)!)
+    public func connect(to webSocketUrl: String) {
+        var request = URLRequest(url: URL(string: webSocketUrl)!)
         request.timeoutInterval = 10
         self.socket = WebSocket(request: request)
         self.socket.delegate = self

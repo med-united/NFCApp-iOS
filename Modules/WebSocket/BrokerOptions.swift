@@ -1,13 +1,13 @@
 //
-//  OptionsBroker.swift
-//  NFCApp-iOS
+//  WebSocketOptions.swift
+//  WebSocket
 //
 //  Created by Beatriz Correia on 25/04/2024.
 //
 
 import Foundation
 
-public struct BrokerOptions {
+public struct WebSocketOptions {
     
     public static let options = [
         "wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128",

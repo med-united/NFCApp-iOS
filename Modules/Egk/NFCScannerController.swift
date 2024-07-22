@@ -192,8 +192,6 @@ public class NFCScannerController: ScannerController {
                 tagName: "x509AuthECC"
             )
             
-            session.updateAlert(message: NSLocalizedString("Success", comment: ""))
-            
             let jsonData = try JSONSerialization.data(withJSONObject: resultDict, options: [])
             if let jsonString = String(data: jsonData, encoding: .utf8) {
                 print(jsonString)
@@ -262,6 +260,8 @@ public class NFCScannerController: ScannerController {
                 print("NOT WORKING :( \(error)")
                 throw error
             }
+            
+            session.updateAlert(message: NSLocalizedString("Success", comment: ""))
             
             return jsonData
         })

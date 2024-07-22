@@ -1,6 +1,6 @@
 //
 //  WebSocketClientManager.swift
-//  Broker
+//  WebSocket
 //
 //  Created by Beatriz on 23/05/2024.
 //

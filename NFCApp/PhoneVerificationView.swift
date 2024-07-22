@@ -7,7 +7,7 @@
 
 import Foundation
 import SwiftUI
-import Broker
+import WebSocket
 
 struct PhoneVerificationView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager

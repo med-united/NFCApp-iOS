@@ -1,11 +1,11 @@
 import SwiftUI
 import Combine
-import Broker
+import WebSocket
 
 struct ContentView: View {
     @State private var isShowingPopup = true
     @State private var selectedStringIndex = 0
-    @State private var brokerUrl = ""
+    @State private var webSocketUrl = ""
     @StateObject private var webSocketClientManager = WebSocketClientManager()
     
     @State private var navigateToPhoneVerificationView = false
@@ -99,10 +99,10 @@ struct ContentView: View {
                     showSuccessMessage = false
                 }
             }) {
-                PopupView(longStrings: BrokerOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
-                    self.brokerUrl = url
+                PopupView(longStrings: WebSocketOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
+                    self.webSocketUrl = url
                     self.webSocketClientManager.connect(to: url)
-                    print("Selected broker URL: \(url)")
+                    print("Selected WebSocket URL: \(url)")
                 }, isShowingPopup: $isShowingPopup)
                 .environmentObject(webSocketClientManager)
             }
@@ -157,7 +157,7 @@ struct PopupView: View {
             List(0..<longStrings.count, id: \.self) { index in
                 Button(action: {
                     selectedIndex = index
-                    let selectedUrl = BrokerOptions.options[index]
+                    let selectedUrl = WebSocketOptions.options[index]
                     webSocketClientManager.connect(to: selectedUrl)
                     
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

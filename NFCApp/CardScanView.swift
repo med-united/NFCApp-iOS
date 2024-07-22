@@ -9,7 +9,7 @@ import Foundation
 import SwiftUI
 import CoreNFC
 import Egk
-import Broker
+import WebSocket
 
 struct CardScanView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager

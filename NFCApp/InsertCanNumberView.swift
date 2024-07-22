@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 import Combine
-import Broker
+import WebSocket
 
 struct InsertCanNumberView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager

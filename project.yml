@@ -65,7 +65,7 @@ targets:
       - package: GemCommonsKit
       - package: DataKit
       - target: DataModels
-      - target: Broker
+      - target: WebSocket
       - target: Egk
       - target: DataParsing
     capabilities:
@@ -114,11 +114,11 @@ targets:
       - package: GemCommonsKit
       - package: DataKit
       - target: DataModels
-      - target: Broker
+      - target: WebSocket
       - target: Egk
       - target: DataParsing
 
-  Broker:
+  WebSocket:
     templates:
       - Framework
     dependencies:
@@ -127,7 +127,7 @@ targets:
       - package: GemCommonsKit
       - package: DataKit
     info:
-      path: Modules/Broker/Info.plist
+      path: Modules/WebSocket/Info.plist
 
   DataModels:
     templates:
