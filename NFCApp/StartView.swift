@@ -182,6 +182,7 @@ struct PopupView: View {
                 }) {
                     Text(longStrings[index])
                 }
+                .accessibilityIdentifier("CardlinkOptionListElement_\(index)")
             }
             
             Spacer()

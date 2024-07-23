@@ -58,7 +58,6 @@ targets:
       - package: OpenHealthCardKit
         product: CardReaderAccess
         product: CardReaderProviderApi
-        product: GemCommonsKit
         product: HealthCardAccess
         product: HealthCardControl
         product: NFCCardReaderProvider
@@ -73,13 +72,13 @@ targets:
     entitlements:
       path: NFCApp/NFCApp.entitlements
     
-  NFCAppTests:
+  NFCAppUnitTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: NFCAppTests
+      - path: NFCAppTests/NFCAppUnitTests
     info:
-      path: NFCAppTests/Info.plist
+      path: NFCAppTests/NFCAppUnitTests/Info.plist
       properties:
         CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
         CFBundleExecutable: $(EXECUTABLE_NAME)
@@ -107,7 +106,6 @@ targets:
       - package: OpenHealthCardKit
         product: CardReaderAccess
         product: CardReaderProviderApi
-        product: GemCommonsKit
         product: HealthCardAccess
         product: HealthCardControl
         product: NFCCardReaderProvider
@@ -117,6 +115,38 @@ targets:
       - target: WebSocket
       - target: Egk
       - target: DataParsing
+
+  NFCAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: NFCAppTests/NFCAppUITests
+    info:
+      path: NFCAppTests/NFCAppUITests/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+    dependencies:
+        - target: NFCApp
+        - package: Starscream
+        - package: OpenHealthCardKit
+          product: CardReaderAccess
+          product: CardReaderProviderApi
+          product: HealthCardAccess
+          product: HealthCardControl
+          product: NFCCardReaderProvider
+        - package: GemCommonsKit
+        - package: DataKit
+        - target: DataModels
+        - target: WebSocket
+        - target: Egk
+        - target: DataParsing
 
   WebSocket:
     templates:
@@ -142,7 +172,6 @@ targets:
       - package: OpenHealthCardKit
         product: CardReaderAccess
         product: CardReaderProviderApi
-        product: GemCommonsKit
         product: HealthCardAccess
         product: HealthCardControl
         product: NFCCardReaderProvider
@@ -183,6 +212,8 @@ schemes:
     build:
       targets:
         NFCApp: [run, test]
+        NFCAppUnitTests: [test]
+        NFCAppUITests: [test]
       parallelizedBuild: true
       buildImplicitDependencies: true
     run:
@@ -191,9 +222,10 @@ schemes:
       config: Debug
       gatherCoverageData: true
       coverageTargets:
-        - NFCApp
+        - NFCAppUnitTests
       targets:
-        - NFCAppTests
+        - NFCAppUnitTests
+        - NFCAppUITests
 
 targetTemplates:
   Framework:
