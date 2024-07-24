@@ -123,5 +123,13 @@ extension Notification.Name {
 
 public class MockWebSocketClientManager: WebSocketClientManager {
     public override init() {
+        super.init()
+        self.isConnected = false
+    }
+    
+    public override func connect(to url: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            self.isConnected = true
+        }
     }
 }

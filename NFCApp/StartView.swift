@@ -5,18 +5,49 @@
 //  Created by Beatriz Correia on 18/04/2024.
 //
 
-import SwiftUI
 import Combine
 import WebSocket
+import SwiftUI
+
+class StartViewModel: ObservableObject {
+    @Published var isShowingPopup = true
+    @Published var selectedStringIndex = 0
+    @Published var webSocketUrl = ""
+    @Published var navigateToPhoneVerificationView = false
+    @Published var showSuccessMessage: Bool? = nil
+    
+    private(set) var webSocketClientManager: WebSocketClientManager
+    
+    init(webSocketClientManager: WebSocketClientManager = WebSocketClientManager()) {
+        self.webSocketClientManager = webSocketClientManager
+    }
+    
+    func buttonAction() {
+        if showSuccessMessage == true {
+            navigateToPhoneVerificationView = true
+        } else {
+            isShowingPopup = true
+        }
+    }
+    
+    func connectToWebSocket(url: String) {
+        webSocketUrl = url
+        webSocketClientManager.connect(to: url)
+        if webSocketClientManager.isConnected {
+            showSuccessMessage = true
+            isShowingPopup = false
+        } else {
+            showSuccessMessage = false
+        }
+    }
+}
 
 struct StartView: View {
-    @State private var isShowingPopup = true
-    @State private var selectedStringIndex = 0
-    @State private var webSocketUrl = ""
-    @StateObject private var webSocketClientManager = WebSocketClientManager()
+    @StateObject private var viewModel: StartViewModel
     
-    @State private var navigateToPhoneVerificationView = false
-    @State private var showSuccessMessage: Bool? = nil
+    init(viewModel: StartViewModel = StartViewModel()) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
     
     var body: some View {
         NavigationStack {
@@ -36,7 +67,7 @@ struct StartView: View {
                 
                 Spacer().frame(height: 20)
                 
-                if let showSuccessMessage = showSuccessMessage {
+                if let showSuccessMessage = viewModel.showSuccessMessage {
                     if showSuccessMessage {
                         HStack {
                             Image(systemName: "checkmark.circle.fill")
@@ -69,13 +100,9 @@ struct StartView: View {
                     .foregroundColor(.gray)
                 
                 Button(action: {
-                    if showSuccessMessage == true {
-                        navigateToPhoneVerificationView = true
-                    } else {
-                        isShowingPopup = true
-                    }
+                    viewModel.buttonAction()
                 }) {
-                    if showSuccessMessage == true {
+                    if viewModel.showSuccessMessage == true {
                         Label("Telefonnummer verifizieren", systemImage: "phone.badge.plus")
                             .padding()
                             .frame(maxWidth: .infinity)
@@ -101,26 +128,25 @@ struct StartView: View {
                     LogoNavigationBarItem()
                 }
             }
-            .sheet(isPresented: $isShowingPopup, onDismiss: {
-                if webSocketClientManager.isConnected == false {
-                    showSuccessMessage = false
+            .sheet(isPresented: $viewModel.isShowingPopup, onDismiss: {
+                if viewModel.webSocketClientManager.isConnected == false {
+                    viewModel.showSuccessMessage = false
                 }
             }) {
-                PopupView(longStrings: WebSocketOptions.options, selectedIndex: $selectedStringIndex, onSelect: { url in
-                    self.webSocketUrl = url
-                    self.webSocketClientManager.connect(to: url)
+                PopupView(longStrings: WebSocketOptions.options, selectedIndex: $viewModel.selectedStringIndex, onSelect: { url in
+                    viewModel.connectToWebSocket(url: url)
                     print("Selected WebSocket URL: \(url)")
-                }, isShowingPopup: $isShowingPopup)
-                .environmentObject(webSocketClientManager)
+                }, isShowingPopup: $viewModel.isShowingPopup)
+                .environmentObject(viewModel.webSocketClientManager)
             }
-            .navigationDestination(isPresented: $navigateToPhoneVerificationView) {
+            .navigationDestination(isPresented: $viewModel.navigateToPhoneVerificationView) {
                 PhoneVerificationView()
-                    .environmentObject(webSocketClientManager)
+                    .environmentObject(viewModel.webSocketClientManager)
             }
-            .onReceive(webSocketClientManager.$isConnected, perform: { isConnected in
+            .onReceive(viewModel.webSocketClientManager.$isConnected, perform: { isConnected in
                 if isConnected {
-                    showSuccessMessage = true
-                    isShowingPopup = false
+                    viewModel.showSuccessMessage = true
+                    viewModel.isShowingPopup = false
                 }
             })
         }
@@ -192,6 +218,6 @@ struct PopupView: View {
 
 struct StartView_Previews: PreviewProvider {
     static var previews: some View {
-        StartView().environmentObject(MockWebSocketClientManager())
+        StartView(viewModel: StartViewModel(webSocketClientManager: MockWebSocketClientManager()))
     }
 }
