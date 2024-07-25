@@ -22,13 +22,16 @@ jobs:
       - name: List Directory Contents
         run: ls -al
 
+      - name: List Available Simulators
+        run: xcrun simctl list devices
+
       - name: Build the App
         run: |
-          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 11 Pro,OS=17.0' clean build | xcpretty
+          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14 Pro,OS=17.0' clean build | xcpretty
 
       - name: Run Unit Tests with Coverage
         run: |
-          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 11 Pro,OS=17.0' test -only-testing:NFCAppUnitTests -enableCodeCoverage=YES | xcpretty
+          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14 Pro,OS=17.0' test -only-testing:NFCAppUnitTests -enableCodeCoverage=YES | xcpretty
 
       - name: Run UI Tests
         run: |
