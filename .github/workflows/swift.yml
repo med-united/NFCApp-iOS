@@ -1,0 +1,29 @@
+name: CI Pipeline for iOS App in Swift
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    name: Build, Test, and Analyze
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build the App
+        run: |
+          xcodebuild -workspace NFCApp.xcworkspace -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14,OS=17.0' clean build | xcpretty
+
+      - name: Run Unit Tests with Coverage
+        run: |
+          xcodebuild -workspace NFCApp.xcworkspace -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14,OS=17.0' test -only-testing:NFCAppUnitTests -enableCodeCoverage=YES | xcpretty
+
+      - name: Run UI Tests
+        run: |
+          xcodebuild -workspace NFCApp.xcworkspace -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14,OS=17.0' test -only-testing:NFCAppUITests | xcpretty
