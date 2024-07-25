@@ -19,7 +19,7 @@ jobs:
       - name: Generate Xcode Project
         run: xcodegen generate
 
-       - name: List Directory Contents
+      - name: List Directory Contents
         run: ls -al
 
       - name: Build the App
