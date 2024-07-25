@@ -19,14 +19,17 @@ jobs:
       - name: Generate Xcode Project
         run: xcodegen generate
 
+       - name: List Directory Contents
+        run: ls -al
+
       - name: Build the App
         run: |
-          xcodebuild -workspace NFCApp.xcworkspace -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14,OS=17.0' clean build | xcpretty
+          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 11 Pro,OS=17.0' clean build | xcpretty
 
       - name: Run Unit Tests with Coverage
         run: |
-          xcodebuild -workspace NFCApp.xcworkspace -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14,OS=17.0' test -only-testing:NFCAppUnitTests -enableCodeCoverage=YES | xcpretty
+          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 11 Pro,OS=17.0' test -only-testing:NFCAppUnitTests -enableCodeCoverage=YES | xcpretty
 
       - name: Run UI Tests
         run: |
-          xcodebuild -workspace NFCApp.xcworkspace -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 14,OS=17.0' test -only-testing:NFCAppUITests | xcpretty
+          xcodebuild -project NFCApp.xcodeproj -scheme NFCApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 11 Pro,OS=17.0' test -only-testing:NFCAppUITests | xcpretty
