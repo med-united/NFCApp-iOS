@@ -10,13 +10,42 @@ import SwiftUI
 import Combine
 import WebSocket
 
+class CanNumberModel: ObservableObject {
+    @Published var digits: [String] = Array(repeating: "", count: 6)
+    @Published var canNumber: String = ""
+    @Published var isCANComplete: Bool = false
+    
+    private var cancellables = Set<AnyCancellable>()
+    
+    init() {
+        $digits
+            .map { $0.joined() }
+            .assign(to: &$canNumber)
+        
+        $canNumber
+            .map { $0.count == 6 }
+            .assign(to: &$isCANComplete)
+        
+        $digits
+            .sink { [weak self] digits in
+                if digits.joined().count == 6 {
+                    self?.isCANComplete = true
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    func moveToNextTextField(currentIndex: Int, digitsCount: Int) -> Int? {
+        if currentIndex < digitsCount - 1 {
+            return currentIndex + 1
+        }
+        return nil
+    }
+}
+
 struct InsertCanNumberView: View {
     @EnvironmentObject var webSocketClientManager: WebSocketClientManager
-    
-    @State private var digits = Array(repeating: "", count: 6)
-    @State private var activeTextFieldIndex: Int? = 0
-    @State private var isCANComplete = false
-    @State private var canNumber = ""
+    @StateObject private var canNumberModel = CanNumberModel()
     
     @FocusState private var focusedField: Int?
     
@@ -44,42 +73,33 @@ struct InsertCanNumberView: View {
                     .multilineTextAlignment(.center)
                 
                 HStack(spacing: 55) {
-                    ForEach(digits.indices, id: \.self) { index in
-                        DigitTextField(text: $digits[index])
+                    ForEach(canNumberModel.digits.indices, id: \.self) { index in
+                        DigitTextField(text: $canNumberModel.digits[index])
                             .frame(width: 1, height: 100)
                             .focused($focusedField, equals: index)
-                            .onChange(of: digits[index]) {
-                                if digits.joined().count == 6 {
-                                    canNumber = digits.joined()
-                                    print("CAN number:", canNumber)
-                                    isCANComplete = true
-                                } else if digits[index].count == 1 {
-                                    moveToNextTextField(currentIndex: index)
+                            .onChange(of: canNumberModel.digits[index]) { newValue in
+                                if newValue.count == 1 {
+                                    if let nextIndex = canNumberModel.moveToNextTextField(currentIndex: index, digitsCount: canNumberModel.digits.count) {
+                                        focusedField = nextIndex
+                                    }
                                 }
                             }
                     }
                 }
                 .frame(alignment: .center)
-                .navigationDestination(isPresented: $isCANComplete) {
-                    CardScanView(canNumber: canNumber, correlationId: "")
+                .navigationDestination(isPresented: $canNumberModel.isCANComplete) {
+                    CardScanView(canNumber: canNumberModel.canNumber, correlationId: "")
                         .environmentObject(webSocketClientManager)
                 }
             }
             .onAppear {
-                focusedField = activeTextFieldIndex
+                focusedField = 0
             }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 LogoNavigationBarItem()
             }
-        }
-    }
-    
-    private func moveToNextTextField(currentIndex: Int) {
-        if currentIndex < digits.count - 1 {
-            activeTextFieldIndex = currentIndex + 1
-            focusedField = activeTextFieldIndex
         }
     }
 }
@@ -131,11 +151,16 @@ struct CustomTextField: UIViewRepresentable {
         func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
             guard let textFieldText = textField.text,
                   let range = Range(range, in: textFieldText) else {
-                return true
+                return false
             }
+            
             let newText = textFieldText.replacingCharacters(in: range, with: string)
+            if newText.count > 1 {
+                return false
+            }
+            
             text = newText
-            return false
+            return newText.count <= 1
         }
     }
 }
