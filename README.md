@@ -23,7 +23,7 @@
 
 This repository implements an iOS application that uses the NFC capabilities of the phone to establish communication between electronic health cards (eGK) and [Cardlink](https://github.com/med-united/virtual-nfc-card-terminal) allowing users to see the prescriptions on their cards and order their medication.
 
-https://github.com/med-united/NFCApp-iOS/blob/main/Videos/29.07.2024_NFCAppiOS.mp4
+https://github.com/user-attachments/assets/5e3c76d2-feea-4f22-a86b-f3b0848e0dfe
 
 ## Steps to run the app using Xcode
 
