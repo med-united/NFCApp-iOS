@@ -209,7 +209,7 @@ public class NFCScannerController: ScannerController {
             do {
                 let firstSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: firstCommand)
                 print("Unwrapped APDU Command: \(firstSendAPDUCommandReadyToSend)")
-                print("Unwrapped APDU DATA Base64: \(firstSendAPDUCommandReadyToSend.data?.base64EncodedString())")
+                print("Unwrapped APDU DATA Base64: \(String(describing: firstSendAPDUCommandReadyToSend.data?.base64EncodedString()))")
                 print("Unwrapped APDU BYTES Base64: \(firstSendAPDUCommandReadyToSend.bytes.base64EncodedString())")
                 
                 let response = try await session.card.currentCardChannel.transmitAsync(command: firstSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
@@ -234,12 +234,12 @@ public class NFCScannerController: ScannerController {
             do {
                 let secondSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: secondCommand)
                 print("Unwrapped APDU Command: \(secondSendAPDUCommandReadyToSend)")
-                print("Unwrapped APDU DATA Base64: \(secondSendAPDUCommandReadyToSend.data?.base64EncodedString())")
+                print("Unwrapped APDU DATA Base64: \(String(describing: secondSendAPDUCommandReadyToSend.data?.base64EncodedString()))")
                 print("Unwrapped APDU BYTES Base64: \(secondSendAPDUCommandReadyToSend.bytes.base64EncodedString())")
                 
                 let response = try await session.card.currentCardChannel.transmitAsync(command: secondSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
                 var resultDict3 = [String: String]()
-                print(encodeResponseToBase64(sw: response.sw))
+                print(encodeResponseToBase64(sw: response.sw)!)
                 var finalString = ""
                 if let data = response.data {
                     let hexString = data.map { String(format: "%02x", $0) }.joined()
