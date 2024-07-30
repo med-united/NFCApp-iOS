@@ -36,10 +36,10 @@ class CanNumberModel: ObservableObject {
     }
     
     func moveToNextTextField(currentIndex: Int, digitsCount: Int) -> Int? {
-        if currentIndex < digitsCount - 1 {
-            return currentIndex + 1
+        guard currentIndex >= 0, currentIndex < digitsCount - 1 else {
+            return nil
         }
-        return nil
+        return currentIndex + 1
     }
 }
 
@@ -50,7 +50,7 @@ struct InsertCanNumberView: View {
     @FocusState private var focusedField: Int?
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack {
                 Image("gesundheitskarte")
                     .resizable()
