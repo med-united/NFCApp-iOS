@@ -92,37 +92,23 @@ public class NFCScannerController: ScannerController {
             }
             
             let observer = NotificationCenter.default.addObserver(forName: .sendFirstSendAPDUCommandReceived, object: nil, queue: nil) { [weak self] notification in
-                
                 guard let self = self else { return }
                 Task {
-                    do {
-                        if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
-                            let firstCommandToSend = payload
-                            print(">>>>>Received payload from notification: \(firstCommandToSend)")
-                            
-                            self.receivedCommandFromFirstSendAPDU = firstCommandToSend
-                            
-                        } else {
-                            print("Not the expected String object")
-                        }
+                    if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
+                        self.receivedCommandFromFirstSendAPDU = payload
+                    } else {
+                        print("Not the expected String object")
                     }
                 }
             }
+            
             let observer2 = NotificationCenter.default.addObserver(forName: .sendSecondSendAPDUCommandReceived, object: nil, queue: nil) { [weak self] notification in
-                
                 guard let self = self else { return }
                 Task {
-                    do {
-                        if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
-                            let secondCommandToSend = payload
-                            print(">>>>>Received payload from notification: \(secondCommandToSend)")
-                            
-                            self.receivedCommandFromSecondSendAPDU = secondCommandToSend
-                            //self.receivedCommandFromSecondSendAPDU = "AIgAABiAJ2iBKVVWMVhA4OkEk6DpKQOEpc9dsmEA"
-                            
-                        } else {
-                            print("Not the expected String object")
-                        }
+                    if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String {
+                        self.receivedCommandFromSecondSendAPDU = payload
+                    } else {
+                        print("Not the expected String object")
                     }
                 }
             }
@@ -201,68 +187,53 @@ public class NFCScannerController: ScannerController {
                 NotificationCenter.default.post(name: .egkDataReceived, object: jsonData)
             }
             
-            // TO BE CHANGED
-            try await Task.sleep(nanoseconds: 3 * 1_000_000_000)
-            
-            let firstSendAPDUCommand = Data(base64Encoded: self.receivedCommandFromFirstSendAPDU!)
-            let firstCommand = [UInt8](firstSendAPDUCommand!)
-            do {
-                let firstSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: firstCommand)
-                print("Unwrapped APDU Command: \(firstSendAPDUCommandReadyToSend)")
-                print("Unwrapped APDU DATA Base64: \(String(describing: firstSendAPDUCommandReadyToSend.data?.base64EncodedString()))")
-                print("Unwrapped APDU BYTES Base64: \(firstSendAPDUCommandReadyToSend.bytes.base64EncodedString())")
-                
-                let response = try await session.card.currentCardChannel.transmitAsync(command: firstSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
-                var responseToFirstAPDUCommand = ["response": encodeResponseToBase64(sw: response.sw)]
-                
-                let jsonData2 = try JSONSerialization.data(withJSONObject: responseToFirstAPDUCommand, options: [])
-                
-                DispatchQueue.main.async {
-                    NotificationCenter.default.post(name: .receivedFirstSendAPDUResponse, object: jsonData2)
+            if let firstSendAPDUCommand = await self.waitForCommandAPDUNotification(name: .sendFirstSendAPDUCommandReceived) {
+                let firstCommand = [UInt8](firstSendAPDUCommand)
+                do {
+                    let firstSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: firstCommand)
+                    let response = try await session.card.currentCardChannel.transmitAsync(command: firstSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
+                    var responseToFirstAPDUCommand = ["response": encodeResponseToBase64(sw: response.sw)]
+                    
+                    let jsonData2 = try JSONSerialization.data(withJSONObject: responseToFirstAPDUCommand, options: [])
+                    
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: .receivedFirstSendAPDUResponse, object: jsonData2)
+                    }
+                } catch {
+                    print("NOT WORKING :( \(error)")
+                    throw error
                 }
-                
-            } catch {
-                print("NOT WORKING :( \(error)")
-                throw error
             }
             
-            // TO BE CHANGED
-            try await Task.sleep(nanoseconds: 3 * 1_000_000_000)
-            
-            let secondSendAPDUCommand = Data(base64Encoded: self.receivedCommandFromSecondSendAPDU!)
-            let secondCommand = [UInt8](secondSendAPDUCommand!)
-            do {
-                let secondSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: secondCommand)
-                print("Unwrapped APDU Command: \(secondSendAPDUCommandReadyToSend)")
-                print("Unwrapped APDU DATA Base64: \(String(describing: secondSendAPDUCommandReadyToSend.data?.base64EncodedString()))")
-                print("Unwrapped APDU BYTES Base64: \(secondSendAPDUCommandReadyToSend.bytes.base64EncodedString())")
-                
-                let response = try await session.card.currentCardChannel.transmitAsync(command: secondSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
-                var resultDict3 = [String: String]()
-                print(encodeResponseToBase64(sw: response.sw)!)
-                var finalString = ""
-                if let data = response.data {
-                    let hexString = data.map { String(format: "%02x", $0) }.joined()
-                    finalString = hexString + "9000" // append SW
-                } else {
-                    print("response.data is nil")
+            if let secondSendAPDUCommand = await self.waitForCommandAPDUNotification(name: .sendSecondSendAPDUCommandReceived) {
+                let secondCommand = [UInt8](secondSendAPDUCommand)
+                do {
+                    let secondSendAPDUCommandReadyToSend = try unwrapCommandApdu(apduMessage: secondCommand)
+                    let response = try await session.card.currentCardChannel.transmitAsync(command: secondSendAPDUCommandReadyToSend, writeTimeout: 3000, readTimeout: 3000)
+                    
+                    var resultDict3 = [String: String]()
+                    var finalString = ""
+                    if let data = response.data {
+                        let hexString = data.map { String(format: "%02x", $0) }.joined()
+                        finalString = hexString + "9000" // append SW
+                    } else {
+                        print("response.data is nil")
+                    }
+                    let dataWithHex = hexStringToData(finalString)
+                    resultDict3["response"] = dataWithHex?.base64EncodedString()
+                    
+                    let jsonData2 = try JSONSerialization.data(withJSONObject: resultDict3, options: [])
+                    
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: .receivedSecondSendAPDUResponse, object: jsonData2)
+                    }
+                } catch {
+                    print("NOT WORKING :( \(error)")
+                    throw error
                 }
-                let dataWithHex = hexStringToData(finalString)
-                resultDict3["response"] = dataWithHex?.base64EncodedString()
-                
-                let jsonData2 = try JSONSerialization.data(withJSONObject: resultDict3, options: [])
-                
-                DispatchQueue.main.async {
-                    NotificationCenter.default.post(name: .receivedSecondSendAPDUResponse, object: jsonData2)
-                }
-                
-            } catch {
-                print("NOT WORKING :( \(error)")
-                throw error
             }
             
             session.updateAlert(message: NSLocalizedString("Success", comment: ""))
-            
             return jsonData
         })
         else {
@@ -290,6 +261,22 @@ public class NFCScannerController: ScannerController {
             Task { @MainActor in self.pState = .error(error) }
             nfcHealthCardSession.invalidateSession(with: error.localizedDescription)
             return nil
+        }
+    }
+
+    func waitForCommandAPDUNotification(name: Notification.Name) async -> Data? {
+        return await withCheckedContinuation { continuation in
+            var observer: NSObjectProtocol?
+            observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { notification in
+                if let receivedObject = notification.object as? [String: Any], let payload = receivedObject["payload"] as? String, let data = Data(base64Encoded: payload) {
+                    continuation.resume(returning: data)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+                if let observer = observer {
+                    NotificationCenter.default.removeObserver(observer)
+                }
+            }
         }
     }
 }
