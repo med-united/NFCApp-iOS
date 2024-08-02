@@ -9,15 +9,95 @@ import Foundation
 import SwiftUI
 import WebSocket
 
-struct PhoneVerificationView: View {
-    @EnvironmentObject var webSocketClientManager: WebSocketClientManager
+class PhoneVerificationViewModel: ObservableObject {
+    @Published var phoneNumber: String = ""
+    @Published var verificationCode: String = ""
+    @Published var isShowingVerificationCodeInput = false
+    @Published var isVerified = false
+    @Published var showAlert = false
+    @Published var alertMessage = ""
     
-    @State private var phoneNumber: String = ""
-    @State private var verificationCode: String = ""
-    @State private var isShowingVerificationCodeInput = false
-    @State private var isVerified = false
-    @State private var showAlert = false
-    @State private var alertMessage = ""
+    var webSocketClientManager: WebSocketClientManager
+    
+    init(webSocketClientManager: WebSocketClientManager) {
+        self.webSocketClientManager = webSocketClientManager
+    }
+    
+    func sendRequestSMSCodeMessage() {
+        webSocketClientManager.cardSessionId = UUID().uuidString
+        
+        let payloadDict: [String: String] = [
+            "senderId": "cardlink",
+            "textTemplate": "Bitte geben Sie in der CardLink App folgenden Code ein: {0}",
+            "phoneNumber": phoneNumber,
+            "textReassignmentTemplate": "Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren."
+        ]
+        
+        do {
+            let jsonData = try JSONSerialization.data(withJSONObject: payloadDict, options: [])
+            let base64Encoded = jsonData.base64EncodedString()
+            
+            let requestSMSCodeMessage = """
+                        [
+                            {
+                                "type": "requestSMSCode",
+                                "payload": "\(base64Encoded)"
+                            },
+                            "\(webSocketClientManager.cardSessionId!)"
+                        ]
+                        """
+            
+            webSocketClientManager.send(requestSMSCodeMessage) {
+                print("SUCCESSFULLY SENT REQUESTSMSCODE MESSAGE")
+            }
+        } catch {
+            print("Failed to serialize JSON: \(error)")
+        }
+    }
+    
+    func verifySMSCode(_ code: String) {
+        let payloadDict = ["smsCode": code]
+        do {
+            let jsonData = try JSONSerialization.data(withJSONObject: payloadDict, options: [])
+            let base64Encoded = jsonData.base64EncodedString()
+            
+            let confirmSMSCodeMessage = """
+                        [
+                            {
+                                "type": "confirmSMSCode",
+                                "payload": "\(base64Encoded)"
+                            },
+                            "\(webSocketClientManager.cardSessionId!)"
+                        ]
+                        """
+            
+            webSocketClientManager.send(confirmSMSCodeMessage) {
+                print("SUCCESSFULLY SENT CONFIRMSMSCODE MESSAGE")
+            }
+            
+        } catch {
+            print("Failed to serialize JSON: \(error)")
+        }
+    }
+    
+    func handleVerificationResponse(_ payload: String) {
+        if let data = Data(base64Encoded: payload),
+           let payloadString = String(data: data, encoding: .utf8),
+           let payloadJson = try? JSONSerialization.jsonObject(with: Data(payloadString.utf8), options: []) as? [String: Any],
+           let verificationResult = payloadJson["result"] as? String {
+            if verificationResult == "SUCCESS" {
+                isVerified = true
+                isShowingVerificationCodeInput = false
+            } else if verificationResult == "FAILURE" {
+                alertMessage = "Der von Ihnen eingegebene Bestätigungscode ist falsch. Bitte versuche es erneut."
+                showAlert = true
+            }
+        }
+    }
+}
+
+struct PhoneVerificationView: View {
+    @StateObject var viewModel: PhoneVerificationViewModel
     
     var body: some View {
         VStack {
@@ -47,7 +127,7 @@ struct PhoneVerificationView: View {
             
             Spacer().frame(height: 20)
             
-            TextField("Telefonnummer", text: $phoneNumber)
+            TextField("Telefonnummer", text: $viewModel.phoneNumber)
                 .keyboardType(.phonePad)
                 .padding()
                 .background(Color(.systemGray6))
@@ -57,12 +137,12 @@ struct PhoneVerificationView: View {
             Spacer().frame(height: 20)
             
             Button(action: {
-                if phoneNumber.isEmpty {
-                    alertMessage = "Bitte geben Sie Ihre Telefonnummer in das Feld ein, um mit dem Verifizierungsprozess fortzufahren."
-                    showAlert = true
+                if viewModel.phoneNumber.isEmpty {
+                    viewModel.alertMessage = "Bitte geben Sie Ihre Telefonnummer in das Feld ein, um mit dem Verifizierungsprozess fortzufahren."
+                    viewModel.showAlert = true
                 } else {
-                    sendRequestSMSCodeMessage()
-                    isShowingVerificationCodeInput.toggle()
+                    viewModel.sendRequestSMSCodeMessage()
+                    viewModel.isShowingVerificationCodeInput.toggle()
                 }
             }) {
                 Text("Weiter")
@@ -82,85 +162,30 @@ struct PhoneVerificationView: View {
                 LogoNavigationBarItem()
             }
         }
-        .sheet(isPresented: $isShowingVerificationCodeInput) {
-            VerificationCodeInputView(verificationCode: $verificationCode, isShowingVerificationCodeInput: $isShowingVerificationCodeInput, isVerified: $isVerified) { verifySMSCode($0) }
+        .sheet(isPresented: $viewModel.isShowingVerificationCodeInput) {
+            VerificationCodeInputView(
+                verificationCode: $viewModel.verificationCode,
+                isShowingVerificationCodeInput: $viewModel.isShowingVerificationCodeInput,
+                isVerified: $viewModel.isVerified,
+                onSubmit: { viewModel.verifySMSCode($0) }
+            )
         }
-        .navigationDestination(isPresented: $isVerified) {
+        .navigationDestination(isPresented: $viewModel.isVerified) {
             InsertCanNumberView()
-                .environmentObject(webSocketClientManager)
+                .environmentObject(viewModel.webSocketClientManager)
         }
-        .alert(isPresented: $showAlert) {
+        .alert(isPresented: $viewModel.showAlert) {
             Alert(
                 title: Text("Fehler"),
-                message: Text(alertMessage),
+                message: Text(viewModel.alertMessage),
                 dismissButton: .default(Text("OK"))
             )
         }
-    }
-    
-    private func sendRequestSMSCodeMessage() {
-        webSocketClientManager.cardSessionId = UUID().uuidString
-        
-        let payloadDict: [String: String] = [
-            "senderId": "cardlink",
-            "textTemplate": "Bitte geben Sie in der CardLink App folgenden Code ein: {0}",
-            "phoneNumber": phoneNumber,
-            "textReassignmentTemplate": "Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren."
-        ]
-        
-        do {
-            let jsonData = try JSONSerialization.data(withJSONObject: payloadDict, options: [])
-            if let jsonString = String(data: jsonData, encoding: .utf8) {
-                print(jsonString)
+        .onReceive(NotificationCenter.default.publisher(for: .confirmSMSCodeResponse)) { notification in
+            if let info = notification.object as? [String: String],
+               let payload = info["payload"] {
+                viewModel.handleVerificationResponse(payload)
             }
-            let base64Encoded = jsonData.base64EncodedString()
-            
-            let requestSMSCodeMessage = """
-                        [
-                            {
-                                "type": "requestSMSCode",
-                                "payload": "\(base64Encoded)"
-                            },
-                            "\(webSocketClientManager.cardSessionId!)"
-                        ]
-                        """
-            
-            print(requestSMSCodeMessage)
-            webSocketClientManager.send(requestSMSCodeMessage) {
-                print("SUCCESSFULLY SENT REQUESTSMSCODE MESSAGE")
-            }
-        } catch {
-            print("Failed to serialize JSON: \(error)")
-        }
-    }
-    
-    private func verifySMSCode(_ code: String) {
-        
-        let payloadDict = ["smsCode": code]
-        do {
-            let jsonData = try JSONSerialization.data(withJSONObject: payloadDict, options: [])
-            if let jsonString = String(data: jsonData, encoding: .utf8) {
-                print(jsonString)
-            }
-            let base64Encoded = jsonData.base64EncodedString()
-            
-            let confirmSMSCodeMessage = """
-                        [
-                            {
-                                "type": "confirmSMSCode",
-                                "payload": "\(base64Encoded)"
-                            },
-                            "\(webSocketClientManager.cardSessionId!)"
-                        ]
-                        """
-            
-            print(confirmSMSCodeMessage)
-            webSocketClientManager.send(confirmSMSCodeMessage) {
-                print("SUCCESSFULLY SENT CONFIRMSMSCODE MESSAGE")
-            }
-            
-        } catch {
-            print("Failed to serialize JSON: \(error)")
         }
     }
 }
@@ -201,25 +226,6 @@ struct VerificationCodeInputView: View {
             Spacer()
         }
         .padding()
-        .onReceive(NotificationCenter.default.publisher(for: .confirmSMSCodeResponse)) { notification in
-            if let info = notification.object as? [String: String],
-               let payload = info["payload"] {
-                
-                if let data = Data(base64Encoded: payload),
-                   let payloadString = String(data: data, encoding: .utf8) {
-                    if let payloadJson = try? JSONSerialization.jsonObject(with: Data(payloadString.utf8), options: []) as? [String: Any],
-                       let verificationResult = payloadJson["result"] as? String {
-                        if verificationResult == "SUCCESS" {
-                            isVerified = true
-                            isShowingVerificationCodeInput = false
-                        } else if verificationResult == "FAILURE" {
-                            alertMessage = "Der von Ihnen eingegebene Bestätigungscode ist falsch. Bitte versuche es erneut."
-                            showAlert = true
-                        }
-                    }
-                }
-            }
-        }
         .alert(isPresented: $showAlert) {
             Alert(
                 title: Text("Fehler"),
@@ -236,6 +242,6 @@ extension Notification.Name {
 
 struct PhoneVerificationView_Previews: PreviewProvider {
     static var previews: some View {
-        PhoneVerificationView().environmentObject(MockWebSocketClientManager())
+        PhoneVerificationView(viewModel: PhoneVerificationViewModel(webSocketClientManager: MockWebSocketClientManager()))
     }
 }

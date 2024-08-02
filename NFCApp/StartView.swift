@@ -140,8 +140,7 @@ struct StartView: View {
                 .environmentObject(viewModel.webSocketClientManager)
             }
             .navigationDestination(isPresented: $viewModel.navigateToPhoneVerificationView) {
-                PhoneVerificationView()
-                    .environmentObject(viewModel.webSocketClientManager)
+                PhoneVerificationView(viewModel: PhoneVerificationViewModel(webSocketClientManager: viewModel.webSocketClientManager))
             }
             .onReceive(viewModel.webSocketClientManager.$isConnected, perform: { isConnected in
                 if isConnected {
