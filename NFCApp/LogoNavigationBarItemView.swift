@@ -10,9 +10,15 @@ import SwiftUI
 
 struct LogoNavigationBarItem: View {
     var body: some View {
-        Image("logo")
-            .resizable()
-            .scaledToFit()
-            .frame(width: 200)
+        VStack(spacing: 0) {
+            Image("logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 200)
+                .padding(.bottom, 10)
+            
+            Divider()
+                .background(Color.gray.opacity(0.5))
+        }
     }
 }
