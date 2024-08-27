@@ -14,6 +14,7 @@ class StartViewModel: ObservableObject {
     @Published var selectedStringIndex = 0
     @Published var webSocketUrl = ""
     @Published var navigateToPhoneVerificationView = false
+    @Published var navigateToPatientManagementView = false
     @Published var showSuccessMessage: Bool? = nil
     
     private(set) var webSocketClientManager: WebSocketClientManager
@@ -22,11 +23,15 @@ class StartViewModel: ObservableObject {
         self.webSocketClientManager = webSocketClientManager
     }
     
-    func buttonAction() {
-        if showSuccessMessage == true {
-            navigateToPhoneVerificationView = true
+    func buttonAction(isPatientManagementButton: Bool = false) {
+        if isPatientManagementButton {
+            navigateToPatientManagementView = true
         } else {
-            isShowingPopup = true
+            if showSuccessMessage == true {
+                navigateToPhoneVerificationView = true
+            } else {
+                isShowingPopup = true
+            }
         }
     }
     
@@ -52,75 +57,66 @@ struct StartView: View {
     var body: some View {
         NavigationStack {
             VStack {
-                Spacer().frame(height: 50)
-                
                 Image("erezept_website_einloesen")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 180, height: 180)
+                    .frame(width: 190, height: 190)
                 
                 Spacer().frame(height: 20)
                 
-                Text("SCHRITT 1")
-                    .font(.headline)
-                    .foregroundColor(.accentColor)
+                HStack {
+                    Text("Willkommen zurück!")
+                        .font(.title)
+                        .fontWeight(.medium)
+                    Spacer()
+                }
+                .padding(.horizontal, 20)
                 
-                Spacer().frame(height: 20)
-                
-                if let showSuccessMessage = viewModel.showSuccessMessage {
-                    if showSuccessMessage {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.green)
-                            Text("Erfolgreich mit Cardlink verbunden")
-                                .font(.subheadline)
-                                .foregroundColor(.green)
+                RoundedBox {
+                    VStack(alignment: .leading, spacing: 15) {
+                        Text("Möchten Sie Rezepte von einer Gesundheitskarte einlösen?")
+                            .font(.subheadline)
+                            .foregroundColor(.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                        
+                        if let showSuccessMessage = viewModel.showSuccessMessage {
+                            if showSuccessMessage {
+                                SuccessMessageView()
+                            } else {
+                                ErrorMessageView()
+                            }
                         }
-                    } else {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.red)
-                            Text("Nicht mit Cardlink verbunden")
-                                .font(.subheadline)
-                                .foregroundColor(.red)
-                        }
+                        
+                        PrimaryButton(
+                            title: viewModel.showSuccessMessage == true ? "Telefonnummer verifizieren" : "Wählen Sie Ihre Verbindung zu Cardlink",
+                            systemImage: viewModel.showSuccessMessage == true ? "phone.badge.plus" : "square.and.arrow.down",
+                            action: {
+                                viewModel.buttonAction()
+                            }
+                        )
                     }
                 }
+                .padding(.horizontal, 20)
                 
-                Spacer().frame(height: 10)
-                
-                Text("E-Rezept einlösen")
-                    .font(.title)
-                    .fontWeight(.bold)
-                    .padding(.bottom, 5)
-                    .padding(.top, 10)
-                
-                Text("Wie möchten Sie Ihr E-Rezept einlösen?")
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
-                
-                Button(action: {
-                    viewModel.buttonAction()
-                }) {
-                    if viewModel.showSuccessMessage == true {
-                        Label("Telefonnummer verifizieren", systemImage: "phone.badge.plus")
-                            .padding()
-                            .frame(maxWidth: .infinity)
-                            .foregroundColor(.white)
-                            .background(Color.accentColor)
-                            .cornerRadius(10)
-                    } else {
-                        Label("Wählen Sie Ihre Verbindung zu Cardlink", systemImage: "square.and.arrow.down")
-                            .padding()
-                            .frame(maxWidth: .infinity)
-                            .foregroundColor(.white)
-                            .background(Color.accentColor)
-                            .cornerRadius(10)
+                RoundedBox {
+                    VStack(alignment: .leading, spacing: 15) {
+                        Text("Möchten Sie Patienteninformationen verwalten?")
+                            .font(.subheadline)
+                            .foregroundColor(.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                        
+                        PrimaryButton(
+                            title: "Patientenverwaltung",
+                            systemImage: "person.3.sequence",
+                            action: {
+                                viewModel.buttonAction(isPatientManagementButton: true)
+                            }                                        )
                     }
                 }
-                .padding()
+                .padding(.horizontal, 20)
                 
                 Spacer()
+                
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -142,6 +138,9 @@ struct StartView: View {
             .navigationDestination(isPresented: $viewModel.navigateToPhoneVerificationView) {
                 PhoneVerificationView(viewModel: PhoneVerificationViewModel(webSocketClientManager: viewModel.webSocketClientManager))
             }
+            .navigationDestination(isPresented: $viewModel.navigateToPatientManagementView) {
+                PatientManagementView()
+            }
             .onReceive(viewModel.webSocketClientManager.$isConnected, perform: { isConnected in
                 if isConnected {
                     viewModel.showSuccessMessage = true
@@ -149,6 +148,70 @@ struct StartView: View {
                 }
             })
         }
+    }
+}
+
+struct SuccessMessageView: View {
+    var body: some View {
+        HStack {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(.green)
+            Text("Erfolgreich mit Cardlink verbunden")
+                .font(.subheadline)
+                .foregroundColor(.green)
+        }
+    }
+}
+
+struct ErrorMessageView: View {
+    var body: some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(.red)
+            Text("Nicht mit Cardlink verbunden")
+                .font(.subheadline)
+                .foregroundColor(.red)
+        }
+    }
+}
+
+struct PrimaryButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Image(systemName: systemImage)
+                Text(title)
+                    .fontWeight(.medium)
+            }
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(Color.accentColor)
+            .foregroundColor(.white)
+            .cornerRadius(12)
+        }
+        .padding(.vertical, 10)
+    }
+}
+
+struct RoundedBox<Content: View>: View {
+    let content: Content
+    
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            content
+        }
+        .padding()
+        .background(Color.white)
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
     }
 }
 
