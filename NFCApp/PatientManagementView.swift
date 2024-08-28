@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import ModelsR4
 
 class PatientManagementViewModel: ObservableObject {
     @Published var patients: [Patient] = []
@@ -17,52 +18,60 @@ class PatientManagementViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     
     func fetchPatients() {
-        
-        // Fetch 50 Patient FHIR resources
-        // guard let url = URL(string: "https://hapi.fhir.org/baseR4/Patient?_count=50")
-        
-        // Fetch 50 Patient FHIR resources with ISiP profile
-        guard let url = URL(string: "https://hapi.fhir.org/baseR4/Patient?_profile=https://gematik.de/fhir/isip/v1/Basismodul/StructureDefinition/ISiPPflegeempfaenger&_count=50")
-                
-        else {
-            self.error = NSError(domain: "", code: 0, userInfo: [NSLocalizedDescriptionKey: "Invalid URL"])
+        guard let url = URL(string: "https://hapi.fhir.org/baseR4/Patient?_profile=https://gematik.de/fhir/isip/v1/Basismodul/StructureDefinition/ISiPPflegeempfaenger&_count=50") else {
+            DispatchQueue.main.async {
+                self.error = NSError(domain: "", code: 0, userInfo: [NSLocalizedDescriptionKey: "Invalid URL"])
+            }
             return
         }
         
-        self.isLoading = true
+        DispatchQueue.main.async {
+            self.isLoading = true
+        }
         
         URLSession.shared.dataTaskPublisher(for: url)
             .map(\.data)
-            .decode(type: BundleResource.self, decoder: JSONDecoder())
-            .receive(on: DispatchQueue.main)
             .sink(receiveCompletion: { completion in
-                self.isLoading = false
-                if case .failure(let error) = completion {
-                    self.error = error
+                DispatchQueue.main.async {
+                    self.isLoading = false
+                    if case .failure(let error) = completion {
+                        self.error = error
+                    }
                 }
-            }, receiveValue: { bundle in
-                self.patients = bundle.entry.map { $0.resource }
+            }, receiveValue: { data in
+                do {
+                    try self.processBundleData(data)
+                } catch {
+                    DispatchQueue.main.async {
+                        self.error = error
+                    }
+                }
             })
             .store(in: &cancellables)
     }
-}
-
-// TO BE CHANGED (data models)
-struct BundleResource: Codable {
-    let entry: [Entry]
     
-    struct Entry: Codable {
-        let resource: Patient
-    }
-}
-
-struct Patient: Codable, Identifiable {
-    var id: String
-    var gender: String?
-    
-    enum CodingKeys: String, CodingKey {
-        case id = "id"
-        case gender = "gender"
+    private func processBundleData(_ data: Data) throws {
+        let decoder = JSONDecoder()
+        
+        let bundle = try decoder.decode(Bundle.self, from: data)
+        
+        let patients: [Patient] = bundle.entry?.compactMap { entry in
+            guard let resource = entry.resource,
+                  resource.resourceType.lowercased() == "patient" else {
+                return nil
+            }
+            
+            do {
+                let patientData = try JSONEncoder().encode(resource)
+                return try decoder.decode(Patient.self, from: patientData)
+            } catch {
+                return nil
+            }
+        } ?? []
+        
+        DispatchQueue.main.async {
+            self.patients = patients
+        }
     }
 }
 
@@ -70,14 +79,16 @@ struct PatientRow: View {
     let patient: Patient
     
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("ID: \(patient.id)")
-                .font(.headline)
-            Text("Gender: \(patient.gender ?? "unknown")")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+        NavigationLink(destination: PatientDetailView(patient: patient)) {
+            VStack(alignment: .leading) {
+                Text("\(String(describing: patient.name?.first?.prefix?.first?.value ?? "")) \(String(describing: patient.name?.first?.given?.first?.value ?? "")) \(String(describing: patient.name?.first?.family?.value ?? ""))")
+                    .font(.headline)
+                
+                Text("\(patient.birthDate?.value ?? "unknown")")
+                    .font(.subheadline)
+            }
+            .padding(.vertical, 8)
         }
-        .padding(.vertical, 8)
     }
 }
 
@@ -93,7 +104,7 @@ struct PatientManagementView: View {
                     Text("Error: \(error.localizedDescription)")
                         .foregroundColor(.red)
                 } else {
-                    List(viewModel.patients) { patient in
+                    List(viewModel.patients, id: \.id) { patient in
                         PatientRow(patient: patient)
                     }
                 }
