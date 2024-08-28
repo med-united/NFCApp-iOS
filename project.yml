@@ -21,6 +21,9 @@ packages:
   DataKit:
     url: https://github.com/SwiftCommon/DataKit
     from: 1.0.0
+  FHIRModels:
+    url: https://github.com/apple/fhirmodels
+    from: 0.5.0
 
 targets:
   NFCApp:
@@ -63,6 +66,8 @@ targets:
         product: NFCCardReaderProvider
       - package: GemCommonsKit
       - package: DataKit
+      - package: FHIRModels
+        product: ModelsR4
       - target: DataModels
       - target: WebSocket
       - target: Egk
