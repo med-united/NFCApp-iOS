@@ -17,6 +17,7 @@ public class BundleParser: NSObject, XMLParserDelegate {
     var isCorrectCodeSystem = false
     var isCorrectIdentifierSystem = false
     var isInsideName = false
+    var isInsidePatient = false
     
     public func parseXmlBundle(xmlString: String) -> PrescriptionBundle? {
         let data = xmlString.data(using: .utf8)!
@@ -31,40 +32,52 @@ public class BundleParser: NSObject, XMLParserDelegate {
     public func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
         currentElement = elementName
         
-        if elementName == "name" {
+        switch elementName {
+            
+        case "Patient":
+            isInsidePatient = true
+            
+        case "name":
             isInsideName = true
-        }
-        if isInsideName {
-            if elementName == "family" {
+            
+        case "family":
+            if isInsidePatient && isInsideName {
                 patientFamilyName = attributeDict["value"] ?? ""
             }
-            if elementName == "given" {
+            
+        case "given":
+            if isInsidePatient && isInsideName {
                 patientGivenName = attributeDict["value"] ?? ""
+                isInsidePatient = false
                 isInsideName = false
             }
-        }
-        
-        if elementName == "system" && attributeDict["value"] == "http://fhir.de/CodeSystem/ifa/pzn" {
-            isCorrectCodeSystem = true
-        }
-        if isCorrectCodeSystem {
-            if elementName == "code" {
+            
+        case "system":
+            if attributeDict["value"] == "http://fhir.de/CodeSystem/ifa/pzn" {
+                isCorrectCodeSystem = true
+            } else if attributeDict["value"] == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId" {
+                isCorrectIdentifierSystem = true
+            }
+            
+        case "code":
+            if isCorrectCodeSystem {
                 pzn = attributeDict["value"] ?? ""
             }
-            if elementName == "text" {
+            
+        case "text":
+            if isCorrectCodeSystem {
                 medicationName = attributeDict["value"] ?? ""
                 isCorrectCodeSystem = false
             }
-        }
-        
-        if elementName == "system" && attributeDict["value"] == "https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId" {
-            isCorrectIdentifierSystem = true
-        }
-        if isCorrectIdentifierSystem {
-            if elementName == "value" {
+            
+        case "value":
+            if isCorrectIdentifierSystem {
                 prescriptionId = attributeDict["value"] ?? ""
                 isCorrectIdentifierSystem = false
             }
+            
+        default:
+            break
         }
     }
     
