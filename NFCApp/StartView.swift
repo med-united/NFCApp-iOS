@@ -189,7 +189,7 @@ struct PrimaryButton: View {
             }
             .padding()
             .frame(maxWidth: .infinity)
-            .background(Color.accentColor)
+            .background(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
             .foregroundColor(.white)
             .cornerRadius(12)
         }

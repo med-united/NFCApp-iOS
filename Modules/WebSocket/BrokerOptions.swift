@@ -17,6 +17,6 @@ public struct WebSocketOptions {
         "wss://bot.incentergy.de:8444/websocket/80276883661000000486-20210407",
         "ws://192.168.181.154:8444/websocket/mock",
         "ws://192.168.178.84:8081/websocket",
-        "ws://192.168.68.104:8766/websocket"
+        "ws://192.168.68.109:8766/websocket"
     ]
 }

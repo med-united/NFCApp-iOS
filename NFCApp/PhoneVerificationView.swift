@@ -112,7 +112,7 @@ struct PhoneVerificationView: View {
             
             Text("SCHRITT 2")
                 .font(.headline)
-                .foregroundColor(.accentColor)
+                .foregroundColor(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
             
             Text("Telefonnummer eingeben")
                 .font(.title)
@@ -150,7 +150,7 @@ struct PhoneVerificationView: View {
                     .foregroundColor(.white)
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .background(Color.accentColor)
+                    .background(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
                     .cornerRadius(10)
                     .padding(.horizontal)
             }
@@ -219,7 +219,7 @@ struct VerificationCodeInputView: View {
             }
             .padding()
             .foregroundColor(.white)
-            .background(Color.accentColor)
+            .background(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
             .cornerRadius(10)
             .padding(.horizontal)
             

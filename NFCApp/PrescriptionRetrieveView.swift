@@ -27,7 +27,7 @@ struct PrescriptionRetrieveView: View {
             
             Text("SCHRITT 5")
                 .font(.headline)
-                .foregroundColor(.accentColor)
+                .foregroundColor(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
             
             Text("E-Rezept anzeigen")
                 .font(.title)
@@ -46,7 +46,7 @@ struct PrescriptionRetrieveView: View {
                     .padding()
                     .frame(maxWidth: .infinity)
                     .foregroundColor(.white)
-                    .background(Color.accentColor)
+                    .background(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
                     .cornerRadius(10)
             }
             .padding()
