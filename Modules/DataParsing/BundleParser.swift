@@ -24,7 +24,7 @@ public class BundleParser: NSObject, XMLParserDelegate {
         let parser = XMLParser(data: data)
         parser.delegate = self
         if parser.parse() {
-            return PrescriptionBundle(medicationName: medicationName, medicationCode: pzn, prescriptionId: prescriptionId, patientGivenName: patientGivenName, patientFamilyName: patientFamilyName)
+            return PrescriptionBundle(medicationName: medicationName, medicationCode: pzn, prescriptionId: prescriptionId)
         }
         return nil
     }

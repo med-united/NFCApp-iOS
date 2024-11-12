@@ -14,7 +14,6 @@ class StartViewModel: ObservableObject {
     @Published var selectedStringIndex = 0
     @Published var webSocketUrl = ""
     @Published var navigateToPhoneVerificationView = false
-    @Published var navigateToPatientManagementView = false
     @Published var showSuccessMessage: Bool? = nil
     
     private(set) var webSocketClientManager: WebSocketClientManager
@@ -23,15 +22,11 @@ class StartViewModel: ObservableObject {
         self.webSocketClientManager = webSocketClientManager
     }
     
-    func buttonAction(isPatientManagementButton: Bool = false) {
-        if isPatientManagementButton {
-            navigateToPatientManagementView = true
+    func buttonAction() {
+        if showSuccessMessage == true {
+            navigateToPhoneVerificationView = true
         } else {
-            if showSuccessMessage == true {
-                navigateToPhoneVerificationView = true
-            } else {
-                isShowingPopup = true
-            }
+            isShowingPopup = true
         }
     }
     
@@ -98,23 +93,6 @@ struct StartView: View {
                 }
                 .padding(.horizontal, 20)
                 
-                RoundedBox {
-                    VStack(alignment: .leading, spacing: 15) {
-                        Text("Möchten Sie Patienteninformationen verwalten?")
-                            .font(.subheadline)
-                            .foregroundColor(.gray)
-                            .fixedSize(horizontal: false, vertical: true)
-                        
-                        PrimaryButton(
-                            title: "Patientenverwaltung",
-                            systemImage: "person.3.sequence",
-                            action: {
-                                viewModel.buttonAction(isPatientManagementButton: true)
-                            }                                        )
-                    }
-                }
-                .padding(.horizontal, 20)
-                
                 Spacer()
                 
             }
@@ -137,9 +115,6 @@ struct StartView: View {
             }
             .navigationDestination(isPresented: $viewModel.navigateToPhoneVerificationView) {
                 PhoneVerificationView(viewModel: PhoneVerificationViewModel(webSocketClientManager: viewModel.webSocketClientManager))
-            }
-            .navigationDestination(isPresented: $viewModel.navigateToPatientManagementView) {
-                PatientManagementView()
             }
             .onReceive(viewModel.webSocketClientManager.$isConnected, perform: { isConnected in
                 if isConnected {
