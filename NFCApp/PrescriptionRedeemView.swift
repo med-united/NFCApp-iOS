@@ -77,7 +77,7 @@ struct PrescriptionRedeemView: View {
                         .font(.headline)
                         .foregroundColor(.white)
                         .padding()
-                        .background(Color.blue)
+                        .background(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
                         .cornerRadius(10)
                         .padding()
                 }
