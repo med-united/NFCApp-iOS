@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 import DataParsing
 import CryptoKit
+import WebKit
 
 struct PrescriptionRedeemView: View {
     @State private var prescriptions: [PrescriptionToken]
@@ -17,6 +18,7 @@ struct PrescriptionRedeemView: View {
     @State private var showingAlert = false
     
     @State private var alertMessage = ""
+    @State private var showWebView = false
     
     init(prescriptions: [PrescriptionToken], bundles: [PrescriptionBundle]) {
         self._prescriptions = State(initialValue: prescriptions)
@@ -75,28 +77,24 @@ struct PrescriptionRedeemView: View {
             if !selectedItems.isEmpty {
                 Button(action: {
                     guard let publicKey = loadPublicKey() else { return }
-
+                    
                     let dispatchGroup = DispatchGroup()
                     var allRequestsSuccessful = true
-
+                    
                     for prescription in selectedItems {
                         dispatchGroup.enter()
-                        
-                        addToCart(prescription: prescription, publicKey: publicKey) { success in
-                            if !success { allRequestsSuccessful = false }
+                        DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
+                            let success = true
+                            allRequestsSuccessful = allRequestsSuccessful && success
                             dispatchGroup.leave()
                         }
                     }
                     
                     dispatchGroup.notify(queue: .main) {
-                        showingAlert = true
                         if allRequestsSuccessful {
-                            alertMessage = "All prescriptions were successfully added to the cart."
-                        } else {
-                            alertMessage = "Some prescriptions failed to add to the cart."
+                            self.showWebView = true
+                            print("WebView should now show: \(self.showWebView)")
                         }
-                        prescriptions.removeAll { selectedItems.contains($0) }
-                        selectedItems.removeAll()
                     }
                 }) {
                     Text("Zum Warenkorb hinzufügen")
@@ -107,7 +105,7 @@ struct PrescriptionRedeemView: View {
                         .cornerRadius(10)
                         .padding()
                 }
-
+                
                 .alert(isPresented: $showingAlert) {
                     Alert(
                         title: Text(alertMessage),
@@ -122,97 +120,212 @@ struct PrescriptionRedeemView: View {
                 LogoNavigationBarItem()
             }
         }
+        .navigationDestination(isPresented: $showWebView) {
+            MyWebView(url: URL(string: "https://apotal.platin.prokasshop.de/view/showcart")!)
+                .navigationBarTitle("Apotal website", displayMode: .inline)
+        }
     }
 }
 
-func loadPublicKey() -> SecKey? {
-    guard let filePath = Bundle.main.path(forResource: "public_key", ofType: "pem"),
-          let pemString = try? String(contentsOfFile: filePath, encoding: .utf8) else {
-        print("Failed to locate public key file.")
+func loadPublicKey() -> String? {
+    
+    guard let filePath = Bundle.main.path(forResource: "public_key", ofType: "pem") else {
+        print("Public key file not found in bundle.")
         return nil
     }
+    print("Public key file found at: \(filePath)")
+    
+    guard let pemString = try? String(contentsOfFile: filePath, encoding: .utf8) else {
+        print("Failed to read the public key file.")
+        return nil
+    }
+    
+    print("Raw PEM content: \(pemString)")
     
     let keyString = pemString
         .replacingOccurrences(of: "-----BEGIN PUBLIC KEY-----", with: "")
         .replacingOccurrences(of: "-----END PUBLIC KEY-----", with: "")
         .replacingOccurrences(of: "\n", with: "")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
     
-    guard let keyData = Data(base64Encoded: keyString) else {
-        print("Failed to decode base64 public key.")
+    if keyString.isEmpty {
+        print("Public key string is empty after cleaning.")
         return nil
     }
     
-    let keyDict: [CFString: Any] = [
-        kSecAttrKeyType: kSecAttrKeyTypeRSA,
-        kSecAttrKeyClass: kSecAttrKeyClassPublic,
-        kSecAttrKeySizeInBits: 1024,
-        kSecReturnPersistentRef: true
-    ]
-    
-    guard let secKey = SecKeyCreateWithData(keyData as CFData, keyDict as CFDictionary, nil) else {
-        print("Failed to create SecKey from public key data.")
-        return nil
-    }
-    
-    return secKey
+    print("Cleaned public key string: \(keyString)")
+    return keyString
 }
 
-func addToCart(prescription: PrescriptionToken, publicKey: SecKey, completion: @escaping (Bool) -> Void) {
-    let taskId = prescription.prescriptionId
-    let accessCode = prescription.accessCode
-    let jsonPayload = """
-    {
-        "urls": ["Task/\(taskId)/$accept?ac=\(accessCode)"]
-    }
-    """
-    
-    guard let encryptedString = encryptPayload(jsonPayload, with: publicKey) else {
-        completion(false)
-        return
+struct MyWebView: UIViewRepresentable {
+    func updateUIView(_ uiView: WKWebView, context: Context) {
     }
     
-    guard let url = URL(string: "https://shop.apotal.de/addToCartBarcodeProduct") else { return }
+    let url: URL
     
-    var request = URLRequest(url: url)
-    request.httpMethod = "POST"
-    request.addValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
-    request.addValue("XMLHttpRequest", forHTTPHeaderField: "x-requested-with")
-    
-    let bodyString = "encryptedString=\(encryptedString)&hash=1552f66ada016ecdc36bd211fb5f83c702c487f85cf4a8913dc74df6a70842a2"
-    request.httpBody = bodyString.data(using: .utf8)
-    
-    URLSession.shared.dataTask(with: request) { data, response, error in
-        if let error = error {
-            print("Error:", error)
-            completion(false)
-            return
+    class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        var parent: MyWebView
+        
+        init(parent: MyWebView) {
+            self.parent = parent
         }
-        completion(true)
-    }.resume()
-}
-
-func encryptPayload(_ payload: String, with publicKey: SecKey) -> String? {
-    guard let data = payload.data(using: .utf8) else { return nil }
-    var error: Unmanaged<CFError>?
-    
-    if let encryptedData = SecKeyCreateEncryptedData(publicKey, .rsaEncryptionPKCS1, data as CFData, &error) as Data? {
-        return encryptedData.base64EncodedString()
-    } else {
-        if let error = error?.takeRetainedValue() {
-            print("Encryption error: \(error)")
+        
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            print("WebView: Page loaded successfully.")
+            
+            let publicKey = loadPublicKey() ?? "NoPublicKeyLoaded"
+            print("Public key loaded: \(publicKey)")
+            
+            let injectPublicKeyScript = """
+            window.publicKey = '\(publicKey)';
+            console.log('Public key injected into window object.');
+            """
+            
+            webView.evaluateJavaScript(injectPublicKeyScript) { result, error in
+                if let error = error {
+                    print("Error injecting public key: \(error.localizedDescription)")
+                } else {
+                    print("Public key injected successfully.")
+                }
+            }
+            
+            let injectScript = """
+            if (!sessionStorage.getItem('postRequestDone')) { // Check if the POST request is already done
+                var script = document.createElement('script');
+                script.src = 'https://shop.apotal.de/ecommerce/images/js/KronsoftEncryptor.min.js';
+                script.onload = function() {
+                    console.log('KronsoftEncryptor loaded successfully.');
+                    try {
+                        if (typeof KronsoftEncryptor === 'undefined') {
+                            console.error('KronsoftEncryptor is not defined.');
+                            return;
+                        }
+            
+                        var publicKey = window.publicKey;
+                        var jsonString = JSON.stringify({
+                            urls: [
+                                "Task/160.000.641.291.432.93/$accept?ac=4284d62febfe8603375c47a08080b551ec14d26aeb01e99f684fd2bb72221e09"
+                            ]
+                        });
+            
+                        var encryptedString = KronsoftEncryptor.encrypt(publicKey, jsonString);
+            
+                        fetch('https://apotal.platin.prokasshop.de/addToCartBarcodeProduct', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                                'Accept-Language': 'de,en;q=0.9',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: 'encryptedString=' + encodeURIComponent(encryptedString) + '&hash=5a4dc7ba8e0a86c72ec0c704c77c039cee68f804eb4378c613693970f83ffaf0'
+                        })
+                        .then(response => {
+                            if (!response.ok) {
+                                throw new Error('HTTP error, status = ' + response.status);
+                            }
+                            return response.text();
+                        })
+                        .then(data => {
+                            console.log('POST request successful. Response:', data);
+                            sessionStorage.setItem('postRequestDone', 'true'); // Mark POST request as done
+                            location.reload(); // Reload the WebView
+                        })
+                        .catch(error => {
+                            console.error('Error during POST request:', error);
+                        });
+                    } catch (error) {
+                        console.error('Error during encryption or POST process:', error);
+                    }
+                };
+                script.onerror = function() {
+                    console.error('Failed to load KronsoftEncryptor.');
+                };
+                document.head.appendChild(script);
+            } else {
+                console.log('POST request skipped. Already done in this session.');
+            }
+            """
+            
+            webView.evaluateJavaScript(injectScript) { result, error in
+                if let error = error {
+                    print("Error injecting script: \(error.localizedDescription)")
+                } else if let result = result {
+                    print("Script result: \(result)")
+                } else {
+                    print("Script injected without return value.")
+                }
+            }
+            
+            
         }
-        return nil
+        
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if let messageBody = message.body as? [String: Any] {
+                if var encryptedString = messageBody["encryptedString"] as? String {
+                    print("Encrypted String: \(encryptedString)")
+                }
+                if let jsonString = messageBody["jsonString"] as? String {
+                    print("JSON String: \(jsonString)")
+                }
+                if let error = messageBody["error"] as? String {
+                    print("Error: \(error)")
+                }
+            } else {
+                print("Received unexpected message format: \(message.body)")
+            }
+        }
     }
+    
+    func makeCoordinator() -> Coordinator {
+        return Coordinator(parent: self)
+    }
+    
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        let config = URLSessionConfiguration.default
+        config.httpCookieStorage = HTTPCookieStorage.shared
+        let userContentController = WKUserContentController()
+        
+        let jsConsoleLog = """
+        console.log = (function (oldLog) {
+            return function (message) {
+                oldLog(message); // Calls original console.log for normal output
+                // Send log messages to Swift
+                window.webkit.messageHandlers.logHandler.postMessage({
+                    encryptedString: window.encryptedString,
+                    jsonString: window.jsonString,
+                    logMessage: message
+                });
+            };
+        })(console.log);
+        """
+        userContentController.addUserScript(WKUserScript(
+            source: jsConsoleLog,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false
+        ))
+        
+        userContentController.add(context.coordinator, name: "logHandler")
+        configuration.userContentController = userContentController
+        
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        
+        webView.load(URLRequest(url: url))
+        return webView
+    }
+    
 }
 
 struct PrescriptionRedeemView_Previews: PreviewProvider {
     static var previews: some View {
-    PrescriptionRedeemView(prescriptions: [
-        PrescriptionToken(prescriptionId: "160.000.226.360.054.17", accessCode: "88d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5fed"),
-        PrescriptionToken(prescriptionId: "160.000.226.360.054.18", accessCode: "98d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5ffg")
-    ],
-    bundles: [
-        PrescriptionBundle(medicationName: "Ibuprofen Atid 600mg 10 ST", medicationCode: "00027950", prescriptionId: "160.000.226.360.054.17"),
-        PrescriptionBundle(medicationName: "BEN-U-RON 500 mg", medicationCode: "02622929", prescriptionId: "160.000.226.360.054.18")])
+        PrescriptionRedeemView(prescriptions: [
+            PrescriptionToken(prescriptionId: "160.000.226.360.054.17", accessCode: "88d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5fed"),
+            PrescriptionToken(prescriptionId: "160.000.226.360.054.18", accessCode: "98d5129ede4c0ea54bd88b12fef4cfced2ed80594104e39f1c8e33ef3ebc5ffg")
+        ],
+                               bundles: [
+                                PrescriptionBundle(medicationName: "Ibuprofen Atid 600mg 10 ST", medicationCode: "00027950", prescriptionId: "160.000.226.360.054.17"),
+                                PrescriptionBundle(medicationName: "BEN-U-RON 500 mg", medicationCode: "02622929", prescriptionId: "160.000.226.360.054.18")
+                               ])
     }
 }
