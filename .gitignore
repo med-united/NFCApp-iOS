@@ -117,3 +117,7 @@ build/
 *.swiftpm
 *.xcuserstate
 
+# Python virtual environment of WebSocketScriptForTesting
+WebSocketScriptForTesting/pyvenv.cfg
+WebSocketScriptForTesting/websocket-venv/
+WebSocketScriptForTesting/__pycache__/

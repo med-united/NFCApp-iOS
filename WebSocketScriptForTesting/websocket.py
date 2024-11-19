@@ -1,5 +1,6 @@
 import asyncio
 import websockets
+from websockets.protocol import State
 import json
 import base64
 import signal
@@ -11,7 +12,8 @@ logger = logging.getLogger(__name__)
 response_counts = {}
 shutdown_event = asyncio.Event()
 
-async def handle_message(websocket, path):
+async def handle_message(websocket):
+    path = websocket.request.path
     logger.info(f"New connection on path: {path}")
 
     if path != "/websocket":
@@ -49,7 +51,7 @@ async def handle_message(websocket, path):
                     None
                 ]
 
-                if websocket.open:
+                if websocket.state is State.OPEN:
                     await websocket.send(json.dumps(response_message))
                     logger.info(f"Sent response: {json.dumps(response_message)}")
 
@@ -69,7 +71,7 @@ async def handle_message(websocket, path):
                     None
                 ]
 
-                if websocket.open:
+                if websocket.state is State.OPEN:
                     await websocket.send(json.dumps(response_message))
                     logger.info(f"Sent response: {json.dumps(response_message)}")
 
@@ -84,7 +86,7 @@ async def handle_message(websocket, path):
                     request_id,
                     None
                 ]
-                if websocket.open:
+                if websocket.state is State.OPEN:
                     await websocket.send(json.dumps(ready_response_message))
                     logger.info(f"Sent response: {json.dumps(ready_response_message)}")
                 
@@ -102,7 +104,7 @@ async def handle_message(websocket, path):
                     request_id,
                     "6cf4f05a-e06a-454c-bb94-0b76fb7bf16d"
                 ]
-                if websocket.open:
+                if websocket.state is State.OPEN:
                     await websocket.send(json.dumps(send_apdu_response_message))
                     logger.info(f"Sent response: {json.dumps(send_apdu_response_message)}")
 
@@ -126,7 +128,7 @@ async def handle_message(websocket, path):
                         request_id,
                         "6827790e-51fb-44c6-831d-9c14c53eedd3"
                     ]
-                    if websocket.open:
+                    if websocket.state is State.OPEN:
                         await websocket.send(json.dumps(send_apdu_response_message))
                         logger.info(f"Sent response: {json.dumps(send_apdu_response_message)}")
 
@@ -142,7 +144,7 @@ async def handle_message(websocket, path):
                         None,
                         "88066610-e4a5-457d-930e-9b89807d0b0d"
                     ]
-                    if websocket.open:
+                    if websocket.state is State.OPEN:
                         await websocket.send(json.dumps(e_rezept_response_message))
                         logger.info(f"Sent response: {json.dumps(e_rezept_response_message)}")
 
@@ -158,7 +160,7 @@ async def handle_message(websocket, path):
                         None,
                         "88066610-e4a5-457d-930e-9b89807d0b0d"
                     ]
-                    if websocket.open:
+                    if websocket.state is State.OPEN:
                         await websocket.send(json.dumps(e_rezept_bundles_response_message))
                         logger.info(f"Sent response: {json.dumps(e_rezept_bundles_response_message)}")
 
