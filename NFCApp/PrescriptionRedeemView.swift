@@ -20,9 +20,12 @@ struct PrescriptionRedeemView: View {
     @State private var alertMessage = ""
     @State private var showWebView = false
     
+    @State private var jsonToInject: String = ""
+    
     init(prescriptions: [PrescriptionToken], bundles: [PrescriptionBundle]) {
         self._prescriptions = State(initialValue: prescriptions)
         self.bundles = bundles
+        self._selectedItems = State(initialValue: Set(prescriptions))
     }
     
     var body: some View {
@@ -33,10 +36,10 @@ struct PrescriptionRedeemView: View {
                         HStack {
                             if selectedItems.contains(prescription) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.blue)
+                                    .foregroundColor(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
                             } else {
                                 Image(systemName: "circle")
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color(UIColor(red: 228/255, green: 50/255, blue: 44/255, alpha: 1.0)))
                             }
                         }
                         .contentShape(Rectangle())
@@ -78,6 +81,21 @@ struct PrescriptionRedeemView: View {
                 Button(action: {
                     guard let publicKey = loadPublicKey() else { return }
                     
+                    let selectedItemsArray = selectedItems.map { item in
+                        return [
+                            "prescriptionId": item.prescriptionId,
+                            "accessCode": item.accessCode
+                        ]
+                    }
+                    
+                    let jsonData: [String: Any] = [
+                        "selectedItems": selectedItemsArray
+                    ]
+                    
+                    guard let jsonData = try? JSONSerialization.data(withJSONObject: jsonData, options: .prettyPrinted),
+                          let jsonString = String(data: jsonData, encoding: .utf8) else { return }
+                    
+                    
                     let dispatchGroup = DispatchGroup()
                     var allRequestsSuccessful = true
                     
@@ -93,6 +111,7 @@ struct PrescriptionRedeemView: View {
                     dispatchGroup.notify(queue: .main) {
                         if allRequestsSuccessful {
                             self.showWebView = true
+                            self.jsonToInject = jsonString
                             print("WebView should now show: \(self.showWebView)")
                         }
                     }
@@ -121,7 +140,7 @@ struct PrescriptionRedeemView: View {
             }
         }
         .navigationDestination(isPresented: $showWebView) {
-            MyWebView(url: URL(string: "https://apotal.platin.prokasshop.de/view/showcart")!)
+            MyWebView(url: URL(string: "https://apotal.platin.prokasshop.de/view/showcart")!, jsonString: jsonToInject)
                 .navigationBarTitle("Apotal website", displayMode: .inline)
         }
     }
@@ -162,6 +181,7 @@ struct MyWebView: UIViewRepresentable {
     }
     
     let url: URL
+    var jsonString: String
     
     class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: MyWebView
@@ -189,12 +209,26 @@ struct MyWebView: UIViewRepresentable {
                 }
             }
             
+            let injectItemsScript = """
+                window.selectedItems = \(parent.jsonString);
+                console.log('Selected items injected into window object:', window.selectedItems);
+                """
+            
+            webView.evaluateJavaScript(injectItemsScript) { result, error in
+                if let error = error {
+                    print("Error injecting selected items: \(error.localizedDescription)")
+                } else {
+                    print("Selected items injected successfully.")
+                }
+            }
+            
             let injectScript = """
-            if (!sessionStorage.getItem('postRequestDone')) { // Check if the POST request is already done
+                console.log('Injecting KronsoftEncryptor...');
                 var script = document.createElement('script');
                 script.src = 'https://shop.apotal.de/ecommerce/images/js/KronsoftEncryptor.min.js';
-                script.onload = function() {
+                script.onload = function () {
                     console.log('KronsoftEncryptor loaded successfully.');
+            
                     try {
                         if (typeof KronsoftEncryptor === 'undefined') {
                             console.error('KronsoftEncryptor is not defined.');
@@ -202,48 +236,124 @@ struct MyWebView: UIViewRepresentable {
                         }
             
                         var publicKey = window.publicKey;
-                        var jsonString = JSON.stringify({
-                            urls: [
-                                "Task/160.000.641.291.432.93/$accept?ac=4284d62febfe8603375c47a08080b551ec14d26aeb01e99f684fd2bb72221e09"
-                            ]
-                        });
+                        var selectedItemsContainer = window.selectedItems;
             
-                        var encryptedString = KronsoftEncryptor.encrypt(publicKey, jsonString);
+                        console.log('Selected items container:', selectedItemsContainer);
             
-                        fetch('https://apotal.platin.prokasshop.de/addToCartBarcodeProduct', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                                'Accept-Language': 'de,en;q=0.9',
-                                'X-Requested-With': 'XMLHttpRequest'
-                            },
-                            body: 'encryptedString=' + encodeURIComponent(encryptedString) + '&hash=5a4dc7ba8e0a86c72ec0c704c77c039cee68f804eb4378c613693970f83ffaf0'
-                        })
-                        .then(response => {
-                            if (!response.ok) {
-                                throw new Error('HTTP error, status = ' + response.status);
+                        var selectedItems = selectedItemsContainer?.selectedItems || selectedItemsContainer;
+            
+                        console.log('Processed selected items:', selectedItems);
+            
+                        if (!Array.isArray(selectedItems)) {
+                            console.error('selectedItems is not an array. Aborting operation.');
+                            return;
+                        }
+            
+                        if (selectedItems.length === 0) {
+                            console.error('selectedItems is empty. Aborting operation.');
+                            return;
+                        }
+            
+                        if (sessionStorage.getItem('postRequestDone')) {
+                            console.log('POST requests have already been processed. Skipping reload.');
+                            return;
+                        }
+            
+                        var operations = [];
+            
+                        selectedItems.forEach(function (item) {
+                            var itemFlag = 'postRequestDone_' + item.prescriptionId;
+                            if (sessionStorage.getItem(itemFlag)) {
+                                console.log('POST request skipped for item with ID: ' + item.prescriptionId + '. Already done in this session.');
+                                return;
                             }
-                            return response.text();
-                        })
-                        .then(data => {
-                            console.log('POST request successful. Response:', data);
-                            sessionStorage.setItem('postRequestDone', 'true'); // Mark POST request as done
-                            location.reload(); // Reload the WebView
-                        })
-                        .catch(error => {
-                            console.error('Error during POST request:', error);
+            
+                            if (!item.prescriptionId || !item.accessCode) {
+                                console.error('Invalid item structure:', item);
+                                return;
+                            }
+            
+                            var prescriptionUrl = "Task/" + item.prescriptionId + "/$accept?ac=" + item.accessCode;
+                            var jsonString = JSON.stringify({
+                                urls: [prescriptionUrl],
+                            });
+            
+                            console.log('Prepared JSON string for encryption:', jsonString);
+            
+                            operations.push(
+                                hashValue(prescriptionUrl)
+                                    .then((hash) => {
+                                        console.log('Generated hash:', hash);
+            
+                                        try {
+                                            var encryptedString = KronsoftEncryptor.encrypt(publicKey, jsonString);
+                                            console.log('Encryption successful. Encrypted String:', encryptedString);
+            
+                                            var body = 'encryptedString=' + encodeURIComponent(encryptedString) +
+                                                       '&hash=' + hash;
+            
+                                            console.log('POST Request Body:', body);
+            
+                                            return fetch('https://apotal.platin.prokasshop.de/addToCartBarcodeProduct', {
+                                                method: 'POST',
+                                                headers: {
+                                                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                                                    'Accept-Language': 'de,en;q=0.9',
+                                                    'X-Requested-With': 'XMLHttpRequest',
+                                                },
+                                                body: body,
+                                            }).then((response) => {
+                                                if (!response.ok) {
+                                                    throw new Error('HTTP error, status = ' + response.status);
+                                                }
+                                                return response.text();
+                                            }).then((data) => {
+                                                console.log('POST request successful for item:', item, 'Response:', data);
+                                                sessionStorage.setItem(itemFlag, 'true');
+                                            });
+                                        } catch (encryptionError) {
+                                            console.error('Error during encryption for item:', item, encryptionError.message || encryptionError);
+                                            return Promise.reject(encryptionError);
+                                        }
+                                    })
+                                    .catch((error) => {
+                                        console.error('Error generating hash or during POST request for item:', item, error.message || error);
+                                    })
+                            );
                         });
-                    } catch (error) {
-                        console.error('Error during encryption or POST process:', error);
+            
+                        Promise.all(operations)
+                            .then(() => {
+                                console.log('All POST requests finished successfully. Reloading the page.');
+                                sessionStorage.setItem('postRequestDone', 'true');
+                                location.reload();
+                            })
+                            .catch((error) => {
+                                console.error('Error while waiting for all POST requests to finish:', error);
+                            });
+            
+                    } catch (processError) {
+                        console.error('Error during encryption or POST process:', processError.message || processError);
                     }
                 };
-                script.onerror = function() {
+                script.onerror = function () {
                     console.error('Failed to load KronsoftEncryptor.');
                 };
                 document.head.appendChild(script);
-            } else {
-                console.log('POST request skipped. Already done in this session.');
-            }
+            
+                null;
+            
+                function hashValue(val) {
+                    return crypto.subtle
+                        .digest('SHA-256', new TextEncoder('utf-8').encode(val))
+                        .then(h => {
+                            let hexes = [],
+                                view = new DataView(h);
+                            for (let i = 0; i < view.byteLength; i += 4)
+                                hexes.push(('00000000' + view.getUint32(i).toString(16)).slice(-8));
+                            return hexes.join('');
+                        });
+                }
             """
             
             webView.evaluateJavaScript(injectScript) { result, error in
@@ -255,25 +365,25 @@ struct MyWebView: UIViewRepresentable {
                     print("Script injected without return value.")
                 }
             }
-            
-            
         }
         
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            if let messageBody = message.body as? [String: Any] {
-                if var encryptedString = messageBody["encryptedString"] as? String {
-                    print("Encrypted String: \(encryptedString)")
+            if message.name == "logHandler", let body = message.body as? [String: Any] {
+                if let type = body["type"] as? String, let logMessage = body["message"] as? String {
+                    switch type {
+                    case "log":
+                        print("JavaScript console.log: \(logMessage)")
+                    case "error":
+                        print("JavaScript console.error: \(logMessage)")
+                    default:
+                        print("JavaScript console message of unknown type: \(logMessage)")
+                    }
+                } else {
+                    print("Received log message with unexpected format: \(message.body)")
                 }
-                if let jsonString = messageBody["jsonString"] as? String {
-                    print("JSON String: \(jsonString)")
-                }
-                if let error = messageBody["error"] as? String {
-                    print("Error: \(error)")
-                }
-            } else {
-                print("Received unexpected message format: \(message.body)")
             }
         }
+        
     }
     
     func makeCoordinator() -> Coordinator {
@@ -287,18 +397,59 @@ struct MyWebView: UIViewRepresentable {
         let userContentController = WKUserContentController()
         
         let jsConsoleLog = """
-        console.log = (function (oldLog) {
-            return function (message) {
-                oldLog(message); // Calls original console.log for normal output
-                // Send log messages to Swift
-                window.webkit.messageHandlers.logHandler.postMessage({
-                    encryptedString: window.encryptedString,
-                    jsonString: window.jsonString,
-                    logMessage: message
-                });
+        (function() {
+            var oldLog = console.log;
+            console.log = function(...args) {
+                oldLog.apply(console, args);
+        
+                var message = args.map(arg => {
+                    if (typeof arg === 'object') {
+                        try {
+                            return JSON.stringify(arg, null, 2);
+                        } catch (e) {
+                            return `[Unserializable object: ${e.message}]`;
+                        }
+                    }
+                    return String(arg);
+                }).join(' ');
+        
+                try {
+                    window.webkit.messageHandlers.logHandler.postMessage({
+                        type: "log",
+                        message: message
+                    });
+                } catch (error) {
+                    oldLog("Error sending log to Swift:", error);
+                }
             };
-        })(console.log);
+        
+            var oldError = console.error;
+            console.error = function(...args) {
+                oldError.apply(console, args);
+        
+                var message = args.map(arg => {
+                    if (typeof arg === 'object') {
+                        try {
+                            return JSON.stringify(arg, null, 2);
+                        } catch (e) {
+                            return `[Unserializable object: ${e.message}]`;
+                        }
+                    }
+                    return String(arg);
+                }).join(' ');
+        
+                try {
+                    window.webkit.messageHandlers.logHandler.postMessage({
+                        type: "error",
+                        message: message
+                    });
+                } catch (error) {
+                    oldError("Error sending error to Swift:", error);
+                }
+            };
+        })();
         """
+        
         userContentController.addUserScript(WKUserScript(
             source: jsConsoleLog,
             injectionTime: .atDocumentEnd,
