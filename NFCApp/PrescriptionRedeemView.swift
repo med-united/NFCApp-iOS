@@ -79,7 +79,7 @@ struct PrescriptionRedeemView: View {
             
             if !selectedItems.isEmpty {
                 Button(action: {
-                    guard let publicKey = loadPublicKey() else { return }
+                    guard loadPublicKey() != nil else { return }
                     
                     let selectedItemsArray = selectedItems.map { item in
                         return [
@@ -99,7 +99,7 @@ struct PrescriptionRedeemView: View {
                     let dispatchGroup = DispatchGroup()
                     var allRequestsSuccessful = true
                     
-                    for prescription in selectedItems {
+                    for _ in selectedItems {
                         dispatchGroup.enter()
                         DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
                             let success = true
@@ -140,7 +140,7 @@ struct PrescriptionRedeemView: View {
             }
         }
         .navigationDestination(isPresented: $showWebView) {
-            MyWebView(url: URL(string: "https://apotal.platin.prokasshop.de/view/showcart")!, jsonString: jsonToInject)
+            ApotalWebView(url: URL(string: "https://apotal.platin.prokasshop.de/view/showcart")!, jsonString: jsonToInject)
                 .navigationBarTitle("Apotal website", displayMode: .inline)
         }
     }
@@ -176,7 +176,7 @@ func loadPublicKey() -> String? {
     return keyString
 }
 
-struct MyWebView: UIViewRepresentable {
+struct ApotalWebView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {
     }
     
@@ -184,9 +184,9 @@ struct MyWebView: UIViewRepresentable {
     var jsonString: String
     
     class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-        var parent: MyWebView
+        var parent: ApotalWebView
         
-        init(parent: MyWebView) {
+        init(parent: ApotalWebView) {
             self.parent = parent
         }
         
