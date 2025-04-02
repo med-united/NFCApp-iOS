@@ -80,25 +80,32 @@ public class WebSocketClientManager: ObservableObject {
                     
                 case "sendAPDU":
                     if let payload = messageDict["payload"] as? String {
-                        print("Received sendAPDU message with payload: \(payload) and correlationId: \(correlationId)")
-                        
-                        sendAPDUMessageCount += 1
-                        
-                        if sendAPDUMessageCount == 1 {
-                            NotificationCenter.default.post(name: .receivedFirstSendAPDU, object: ["payload": payload, "correlationId": correlationId])
-                        } else if sendAPDUMessageCount == 2 {
-                            NotificationCenter.default.post(name: .receivedSecondSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                        if let correlationId = correlationId {
+                            print("Received sendAPDU message with payload: \(payload), correlationId: \(correlationId)")
+                        } else {
+                            print("Received sendAPDU message with payload: \(payload), correlationId: nil")
                         }
+                        NotificationCenter.default.post(name: .receivedSendAPDU, object: ["payload": payload, "correlationId": correlationId])
+                    } else {
+                        print("Received sendAPDU message but payload is missing or invalid.")
                     }
                     
                 case "eRezeptTokensFromAVS":
-                    print("Received eRezeptTokensFromAVS message with correlationId: \(correlationId)")
+                    if let correlationId = correlationId {
+                        print("Received eRezeptTokensFromAVS message with correlationId: \(correlationId)")
+                    } else {
+                        print("Received eRezeptTokensFromAVS message with no correlationId")
+                    }
                     if let payload = messageDict["payload"] as? String {
                         NotificationCenter.default.post(name: .receivedERezeptTokensFromAVS, object: ["payload": payload, "correlationId": correlationId])
                     }
                     
                 case "eRezeptBundlesFromAVS":
-                    print("Received eRezeptBundlesFromAVS message with correlationId: \(correlationId)")
+                    if let correlationId = correlationId {
+                        print("Received eRezeptBundlesFromAVS message with correlationId: \(correlationId)")
+                    } else {
+                        print("Received eRezeptBundlesFromAVS message with no correlationId")
+                    }
                     if let payload = messageDict["payload"] as? String {
                         NotificationCenter.default.post(name: .receivedERezeptBundlesFromAVS, object: ["payload": payload, "correlationId": correlationId])
                     }
@@ -113,10 +120,9 @@ public class WebSocketClientManager: ObservableObject {
     }
 }
 
-extension Notification.Name {
+public extension Notification.Name {
     static let confirmSMSCodeResponse = Notification.Name("confirmSMSCodeResponse")
-    static let receivedFirstSendAPDU = Notification.Name("receivedFirstSendAPDU")
-    static let receivedSecondSendAPDU = Notification.Name("receivedSecondSendAPDU")
+    static let receivedSendAPDU = Notification.Name("receivedSendAPDU")
     static let receivedERezeptTokensFromAVS = Notification.Name("receivedERezeptTokensFromAVS")
     static let receivedERezeptBundlesFromAVS = Notification.Name("receivedERezeptBundlesFromAVS")
 }
