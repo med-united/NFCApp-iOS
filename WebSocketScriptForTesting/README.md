@@ -10,8 +10,8 @@ Requirements
 
 Create virtual environment and add websockets dependeny (new asyncio version 14.1, test with `pip show websockets`)
 
-    python3 -m venv websocket-venv
-    source websocket-venv/bin/active
+    python3 -m venv venv
+    source venv/bin/activate
     python3 -m pip install websockets
     python3 websocket.py
 
