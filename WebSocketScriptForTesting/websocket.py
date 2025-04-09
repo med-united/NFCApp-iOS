@@ -1,4 +1,5 @@
 import asyncio
+import os
 import websockets
 from websockets.protocol import State
 import json
@@ -193,8 +194,10 @@ def stop_server(signal_number, frame):
 def main():
     loop = asyncio.get_event_loop()
 
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop_server, sig, None)
+    # signal handler is not supported on Windows OS
+    if os.name != 'nt':
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, stop_server, sig, None)
 
     try:
         loop.run_until_complete(start_server())
