@@ -22,73 +22,82 @@ struct PrescriptionRedeemView: View {
     
     var body: some View {
         VStack {
-            List {
-                ForEach(prescriptions, id: \.self) { prescription in
-                    HStack {
+            if prescriptions.isEmpty {
+                Text("Es wurden keine Rezepte auf Ihrer Karte gefunden.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                
+                Spacer()
+            } else {
+                List {
+                    ForEach(prescriptions, id: \.self) { prescription in
                         HStack {
-                            if selectedItems.contains(prescription) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.blue)
-                            } else {
-                                Image(systemName: "circle")
+                            HStack {
+                                if selectedItems.contains(prescription) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.blue)
+                                } else {
+                                    Image(systemName: "circle")
+                                        .foregroundColor(.gray)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if selectedItems.contains(prescription) {
+                                    selectedItems.remove(prescription)
+                                } else {
+                                    selectedItems.insert(prescription)
+                                }
+                            }
+                            
+                            VStack(alignment: .leading) {
+                                Text(prescription.prescriptionId)
+                                    .font(.headline)
+                                    .padding(.bottom, 2)
+                                Text(prescription.accessCode)
+                                    .font(.subheadline)
                                     .foregroundColor(.gray)
                             }
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if selectedItems.contains(prescription) {
-                                selectedItems.remove(prescription)
-                            } else {
-                                selectedItems.insert(prescription)
+                            .padding(.leading, 5)
+                            
+                            Spacer()
+                            
+                            NavigationLink(destination: PrescriptionDetailView(
+                                prescriptionId: prescription.prescriptionId,
+                                accessCode: prescription.accessCode,
+                                bundles: bundles)
+                            ) {
+                                EmptyView()
                             }
+                            .frame(width: 1)
                         }
-                        
-                        VStack(alignment: .leading) {
-                            Text(prescription.prescriptionId)
-                                .font(.headline)
-                                .padding(.bottom, 2)
-                            Text(prescription.accessCode)
-                                .font(.subheadline)
-                                .foregroundColor(.gray)
-                        }
-                        .padding(.leading, 5)
-                        
-                        Spacer()
-                        
-                        NavigationLink(destination: PrescriptionDetailView(
-                            prescriptionId: prescription.prescriptionId,
-                            accessCode: prescription.accessCode,
-                            bundles: bundles)
-                        ) {
-                            EmptyView()
-                        }
-                        .frame(width: 1)
+                        .padding(.trailing)
                     }
-                    .padding(.trailing)
                 }
-            }
-            .padding()
-            
-            if !selectedItems.isEmpty {
-                Button(action: {
-                    showingAlert = true
-                }) {
-                    Text("Zum Warenkorb hinzufügen")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(Color.blue)
-                        .cornerRadius(10)
-                        .padding()
-                }
-                .alert(isPresented: $showingAlert) {
-                    Alert(
-                        title: Text("Sie haben \(selectedItems.count) \(selectedItems.count == 1 ? "Rezept" : "Rezepte") bestellt"),
-                        dismissButton: .default(Text("Ok")) {
-                            prescriptions.removeAll { selectedItems.contains($0) }
-                            selectedItems.removeAll()
-                        }
-                    )
+                .padding()
+                
+                if !selectedItems.isEmpty {
+                    Button(action: {
+                        showingAlert = true
+                    }) {
+                        Text("Zum Warenkorb hinzufügen")
+                            .font(.headline)
+                            .foregroundColor(.white)
+                            .padding()
+                            .background(Color.blue)
+                            .cornerRadius(10)
+                            .padding()
+                    }
+                    .alert(isPresented: $showingAlert) {
+                        Alert(
+                            title: Text("Sie haben \(selectedItems.count) \(selectedItems.count == 1 ? "Rezept" : "Rezepte") bestellt"),
+                            dismissButton: .default(Text("Ok")) {
+                                prescriptions.removeAll { selectedItems.contains($0) }
+                                selectedItems.removeAll()
+                            }
+                        )
+                    }
                 }
             }
         }

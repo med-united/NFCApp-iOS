@@ -178,13 +178,13 @@ struct CardScanView: View {
                                     print("Prescription ID: \(bundle.prescriptionId ?? "")")
                                     print("---")
                                     
-                                    NotificationCenter.default.post(name: .stopAPDUStream, object: nil)
-                                    
-                                    navigateToPrescriptionRedeemView = true
                                 } else {
                                     print("Error parsing XML bundle: \(bundleString)")
                                 }
                             }
+                            
+                            NotificationCenter.default.post(name: .stopAPDUStream, object: nil)
+                            navigateToPrescriptionRedeemView = true
                             
                         } else {
                             print("Failed to extract bundles")
