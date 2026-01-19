@@ -11,6 +11,11 @@ import DataModels
 
 @main
 struct NFCAppApp: App {
+    
+    init() {
+            UIView.appearance().tintColor = AppColors.baderITBlueUIColor
+        }
+    
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Item.self,

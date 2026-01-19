@@ -52,7 +52,7 @@ struct CardScanView: View {
                 Label("Karte verbinden", systemImage: "person.text.rectangle")
                     .padding()
                     .foregroundColor(.white)
-                    .background(Color.accentColor)
+                    .background(AppColors.baderITBlue)
                     .cornerRadius(10)
             }
             .padding(.top, 10)

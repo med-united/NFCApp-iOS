@@ -36,10 +36,10 @@ struct PrescriptionRedeemView: View {
                             HStack {
                                 if selectedItems.contains(prescription) {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundColor(.blue)
+                                        .foregroundColor(AppColors.baderITBlue)
                                 } else {
                                     Image(systemName: "circle")
-                                        .foregroundColor(.gray)
+                                        .foregroundColor(AppColors.baderITBlue)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -85,7 +85,7 @@ struct PrescriptionRedeemView: View {
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding()
-                            .background(Color.blue)
+                            .background(AppColors.baderITBlue)
                             .cornerRadius(10)
                             .padding()
                     }

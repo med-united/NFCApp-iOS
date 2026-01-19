@@ -150,7 +150,7 @@ struct PhoneVerificationView: View {
                     .foregroundColor(.white)
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .background(Color.accentColor)
+                    .background(AppColors.baderITBlue)
                     .cornerRadius(10)
                     .padding(.horizontal)
             }
@@ -219,7 +219,7 @@ struct VerificationCodeInputView: View {
             }
             .padding()
             .foregroundColor(.white)
-            .background(Color.accentColor)
+            .background(AppColors.baderITBlue)
             .cornerRadius(10)
             .padding(.horizontal)
             
